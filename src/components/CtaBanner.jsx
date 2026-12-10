@@ -1,10 +1,10 @@
 import React from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { Gift, ArrowRight } from 'lucide-react';
 import './CtaBanner.css';
 
 const CtaBanner = () => {
-  const scrollToSection = (id) => {
-    const el = document.getElementById(id);
+  const scrollToServices = () => {
+    const el = document.getElementById('services');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -13,32 +13,26 @@ const CtaBanner = () => {
   return (
     <section className="cta-banner-section">
       <div className="cta-banner-container">
-        <div className="cta-banner-card">
-          <div className="cta-badge">
-            <Sparkles size={14} />
-            <span>Instant &amp; Hassle-Free</span>
+        <div className="cta-offer-card">
+          <div className="cta-offer-left">
+            <div className="cta-gift-box">
+              <Gift size={36} />
+            </div>
+            <div className="cta-offer-text">
+              <span className="cta-offer-pill">Special Offer</span>
+              <h2 className="cta-offer-title">
+                Get <span className="cta-offer-highlight">20% OFF</span> on your first booking!
+              </h2>
+              <p className="cta-offer-subtitle">
+                Book now and enjoy exclusive discounts on all services.
+              </p>
+            </div>
           </div>
-          <h2 className="cta-title">Ready to book smarter?</h2>
-          <p className="cta-subtitle">
-            Join thousands of users managing their restaurant, hotel, doctor, and event bookings in one place.
-          </p>
-          <div className="cta-actions">
-            <button
-              type="button"
-              className="btn cta-btn-primary"
-              onClick={() => scrollToSection('services')}
-            >
-              <span>Browse Services</span>
-              <ArrowRight size={17} />
-            </button>
-            <button
-              type="button"
-              className="btn cta-btn-secondary"
-              onClick={() => scrollToSection('contact')}
-            >
-              Contact Us
-            </button>
-          </div>
+
+          <button type="button" className="cta-offer-btn" onClick={scrollToServices}>
+            <span>Claim Offer</span>
+            <ArrowRight size={17} />
+          </button>
         </div>
       </div>
     </section>

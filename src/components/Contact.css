@@ -1,7 +1,7 @@
 .contact-section {
-  padding: 5.5rem 1.5rem;
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  padding: 8rem 1.5rem 5.5rem;
+  min-height: calc(100vh - 120px);
+  background: radial-gradient(circle at 50% 0%, #eef2ff 0%, #f8fafc 45%, #ffffff 100%);
 }
 
 .contact-container {

@@ -6,7 +6,7 @@ import AuthModal from './AuthModal';
 import { Star, MapPin, ChevronRight, Search } from 'lucide-react';
 import './FeaturedServices.css';
 
-const FILTER_CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Doctor', 'Resort', 'Flight', 'Events'];
+const FILTER_CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Resort', 'Flight', 'Events'];
 
 const FeaturedServices = () => {
   const { services, publicCategoryFilter, setPublicCategoryFilter, authUser } = useAdmin();
@@ -95,6 +95,10 @@ const FeaturedServices = () => {
                   src={service.imageUrl || service.image || 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80'}
                   alt={service.name || service.title}
                   className="service-image"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
+                  }}
                 />
                 <div className="service-badge">
                   <Star className="star-icon" size={14} fill="currentColor" />

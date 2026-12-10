@@ -1,19 +1,58 @@
 import React from 'react';
 import { useAdmin } from '../context/AdminContext';
-import { Utensils, Bed, Stethoscope, Sun, Plane, Ticket, ArrowRight } from 'lucide-react';
+import { Utensils, Bed, Sun, Plane, Ticket, Heart, ArrowRight } from 'lucide-react';
 import './BookingCategories.css';
 
 const categories = [
-  { id: 1, title: 'Restaurant', icon: Utensils, color: 'orange', description: 'Book a table' },
-  { id: 2, title: 'Hotel', icon: Bed, color: 'blue', description: 'Find a room' },
-  { id: 3, title: 'Doctor', icon: Stethoscope, color: 'green', description: 'Schedule visit' },
-  { id: 4, title: 'Resort', icon: Sun, color: 'yellow', description: 'Holiday packages' },
-  { id: 5, title: 'Flight', icon: Plane, color: 'purple', description: 'Book tickets' },
-  { id: 6, title: 'Events', icon: Ticket, color: 'pink', description: 'Shows & concerts' },
+  {
+    id: 1,
+    title: 'Restaurant',
+    label: 'Restaurants',
+    icon: Utensils,
+    description: 'Book a table now',
+    image:
+      'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 2,
+    title: 'Hotel',
+    label: 'Hotels',
+    icon: Bed,
+    description: 'Stay in comfort',
+    image:
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 3,
+    title: 'Resort',
+    label: 'Resorts',
+    icon: Sun,
+    description: 'Relax & Unwind',
+    image:
+      'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 4,
+    title: 'Flight',
+    label: 'Flights',
+    icon: Plane,
+    description: 'Fly with ease',
+    image:
+      'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 5,
+    title: 'Events',
+    label: 'Events',
+    icon: Ticket,
+    description: 'Be a part of the moment',
+    image:
+      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=800&q=80',
+  },
 ];
 
 const BookingCategories = () => {
-  const { services, publicCategoryFilter, setPublicCategoryFilter } = useAdmin();
+  const { publicCategoryFilter, setPublicCategoryFilter } = useAdmin();
 
   const handleCategoryClick = (categoryTitle) => {
     setPublicCategoryFilter(categoryTitle);
@@ -26,34 +65,49 @@ const BookingCategories = () => {
   return (
     <section className="categories-section">
       <div className="categories-container">
-        <div className="categories-header">
-          <span className="categories-eyebrow">Browse Categories</span>
-          <h2 className="categories-title">What are you looking for?</h2>
-          <p className="categories-subtitle">Discover and book from our wide range of verified services</p>
+        <div className="categories-header-row">
+          <div>
+            <h2 className="categories-title">Explore Our Services</h2>
+            <p className="categories-subtitle">
+              Find and book a wide range of services tailored for your needs.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="categories-view-all"
+            onClick={() => handleCategoryClick('All')}
+          >
+            <span>View All Services</span>
+            <ArrowRight size={16} />
+          </button>
         </div>
 
-        <div className="categories-grid">
+        <div className="categories-photo-grid">
           {categories.map((cat) => {
             const Icon = cat.icon;
-            const count = services.filter((s) => s.category === cat.title).length;
             const isActive = publicCategoryFilter === cat.title;
 
             return (
               <div
                 key={cat.id}
-                className={`category-card ${isActive ? 'active' : ''}`}
+                className={`category-photo-card ${isActive ? 'active' : ''}`}
                 onClick={() => handleCategoryClick(cat.title)}
               >
-                <div className={`icon-container bg-${cat.color}-light`}>
-                  <Icon className={`category-icon text-${cat.color}`} />
-                </div>
-                <h3 className="category-name">{cat.title}</h3>
-                <p className="category-desc">{cat.description}</p>
-                <div className="category-meta">
-                  <span className="category-count">
-                    {count} {count === 1 ? 'Service' : 'Services'}
+                <img src={cat.image} alt={cat.label} className="category-bg-img" />
+                <div className="category-photo-overlay" />
+
+                <span className="category-heart-btn" aria-hidden="true">
+                  <Heart size={15} />
+                </span>
+
+                <div className="category-photo-content">
+                  <span className="category-pill-badge">
+                    <Icon size={14} />
+                    <span>{cat.label}</span>
                   </span>
-                  <ArrowRight size={14} className="category-arrow" />
+                  <p className="category-photo-desc">
+                    {cat.description} <ArrowRight size={13} />
+                  </p>
                 </div>
               </div>
             );

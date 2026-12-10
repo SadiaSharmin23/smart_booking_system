@@ -22,6 +22,16 @@ function MainAppContent() {
     return <AdminLayout />;
   }
 
+  if (currentView === 'contact') {
+    return (
+      <div className="app-container">
+        <Navbar />
+        <Contact />
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="app-container">
       {/* Background Decorative Elements */}
@@ -33,14 +43,13 @@ function MainAppContent() {
       <Navbar />
       <Hero />
       <TrustedPartner />
-      <HowItWorks />
       <BookingCategories />
+      <HowItWorks />
       <FeaturedServices />
       <WhyChooseUs />
       <Feedback />
       <CtaBanner />
       <FaqSection />
-      <Contact />
       <Footer />
     </div>
   );

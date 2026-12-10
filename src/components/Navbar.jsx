@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Utensils,
   Bed,
-  Stethoscope,
   Sun,
   Plane,
   Ticket,
@@ -20,7 +19,6 @@ const SERVICE_CATEGORIES = [
   { label: 'All Services', value: 'All', icon: LayoutGrid },
   { label: 'Restaurants', value: 'Restaurant', icon: Utensils },
   { label: 'Hotels', value: 'Hotel', icon: Bed },
-  { label: 'Doctors', value: 'Doctor', icon: Stethoscope },
   { label: 'Resorts', value: 'Resort', icon: Sun },
   { label: 'Flights', value: 'Flight', icon: Plane },
   { label: 'Events', value: 'Events', icon: Ticket },
@@ -45,10 +43,27 @@ const Navbar = () => {
   const handleCategorySelect = (categoryValue) => {
     setPublicCategoryFilter(categoryValue);
     setIsServicesOpen(false);
-    const servicesSection = document.getElementById('services');
-    if (servicesSection) {
-      servicesSection.scrollIntoView({ behavior: 'smooth' });
-    }
+    setCurrentView('website');
+    setTimeout(() => {
+      const servicesSection = document.getElementById('services');
+      if (servicesSection) {
+        servicesSection.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 50);
+  };
+
+  const handleNavSection = (id) => {
+    setCurrentView('website');
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  };
+
+  const handleContactClick = (e) => {
+    e.preventDefault();
+    setCurrentView('contact');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -60,7 +75,7 @@ const Navbar = () => {
           </div>
 
           <ul className="nav-links">
-            <li><a href="#home">Home</a></li>
+            <li><a href="#home" onClick={(e) => { e.preventDefault(); handleNavSection('home'); }}>Home</a></li>
             <li className="nav-dropdown" ref={dropdownRef}>
               <button
                 type="button"
@@ -90,8 +105,8 @@ const Navbar = () => {
                 </div>
               )}
             </li>
-            <li><a href="#reviews">Reviews</a></li>
-            <li><a href="#contact">Contact</a></li>
+            <li><a href="#reviews" onClick={(e) => { e.preventDefault(); handleNavSection('reviews'); }}>Reviews</a></li>
+            <li><a href="#contact" onClick={handleContactClick}>Contact</a></li>
           </ul>
 
           <div className="nav-actions">

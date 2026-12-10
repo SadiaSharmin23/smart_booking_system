@@ -3,7 +3,7 @@ import { useAdmin } from '../context/AdminContext';
 import { Search, Calendar, LayoutGrid, ArrowRight, Users, Star, ShieldCheck } from 'lucide-react';
 import './Hero.css';
 
-const CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Doctor', 'Resort', 'Flight', 'Events'];
+const CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Resort', 'Flight', 'Events'];
 
 const Hero = () => {
   const { setPublicCategoryFilter } = useAdmin();

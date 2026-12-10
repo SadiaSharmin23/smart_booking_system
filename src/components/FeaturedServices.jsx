@@ -2,16 +2,27 @@ import React, { useState } from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { formatBDT } from '../utils/formatters';
 import PublicBookingModal from './PublicBookingModal';
-import { Star, MapPin, ChevronRight } from 'lucide-react';
+import { Star, MapPin, ChevronRight, Search } from 'lucide-react';
 import './FeaturedServices.css';
+
+const FILTER_CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Doctor', 'Resort', 'Flight', 'Events'];
 
 const FeaturedServices = () => {
   const { services, publicCategoryFilter, setPublicCategoryFilter } = useAdmin();
   const [selectedService, setSelectedService] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredServices = publicCategoryFilter === 'All' 
-    ? services 
-    : services.filter(s => s.category === publicCategoryFilter);
+  const filteredServices = services.filter((s) => {
+    const matchesCategory =
+      publicCategoryFilter === 'All' || s.category === publicCategoryFilter;
+    const query = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      (s.name || s.title || '').toLowerCase().includes(query) ||
+      (s.location || '').toLowerCase().includes(query) ||
+      (s.category || '').toLowerCase().includes(query);
+    return matchesCategory && matchesSearch;
+  });
 
   return (
     <section className="services-section" id="services">
@@ -34,6 +45,30 @@ const FeaturedServices = () => {
               View All <ChevronRight size={18} />
             </button>
           )}
+        </div>
+
+        <div className="services-controls">
+          <div className="filter-pills">
+            {FILTER_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`filter-pill ${publicCategoryFilter === cat ? 'active' : ''}`}
+                onClick={() => setPublicCategoryFilter(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <div className="services-search-box">
+            <Search size={16} className="search-box-icon" />
+            <input
+              type="text"
+              placeholder="Search services or location..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="services-grid">

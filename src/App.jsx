@@ -2,6 +2,7 @@ import React from 'react';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
+import HowItWorks from './components/HowItWorks';
 import BookingCategories from './components/BookingCategories';
 import FeaturedServices from './components/FeaturedServices';
 import Feedback from './components/Feedback';
@@ -27,6 +28,7 @@ function MainAppContent() {
       {/* Public Components */}
       <Navbar />
       <Hero />
+      <HowItWorks />
       <BookingCategories />
       <FeaturedServices />
       <Feedback />

@@ -2,15 +2,25 @@ import React, { useState } from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { formatBDT } from '../utils/formatters';
 import PublicBookingModal from './PublicBookingModal';
+import AuthModal from './AuthModal';
 import { Star, MapPin, ChevronRight, Search } from 'lucide-react';
 import './FeaturedServices.css';
 
 const FILTER_CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Doctor', 'Resort', 'Flight', 'Events'];
 
 const FeaturedServices = () => {
-  const { services, publicCategoryFilter, setPublicCategoryFilter } = useAdmin();
+  const { services, publicCategoryFilter, setPublicCategoryFilter, authUser } = useAdmin();
   const [selectedService, setSelectedService] = useState(null);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleBookClick = (service) => {
+    if (!authUser) {
+      setIsAuthOpen(true);
+      return;
+    }
+    setSelectedService(service);
+  };
 
   const filteredServices = services.filter((s) => {
     const matchesCategory =
@@ -112,7 +122,7 @@ const FeaturedServices = () => {
                   </div>
                   <button
                     className="btn btn-primary book-btn"
-                    onClick={() => setSelectedService(service)}
+                    onClick={() => handleBookClick(service)}
                   >
                     Book Now
                   </button>
@@ -131,6 +141,8 @@ const FeaturedServices = () => {
           onClose={() => setSelectedService(null)}
         />
       )}
+
+      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
     </section>
   );
 };

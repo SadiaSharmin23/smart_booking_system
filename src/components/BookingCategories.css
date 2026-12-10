@@ -117,3 +117,49 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Eyebrow, Live Count & Active State */
+.categories-eyebrow {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+  background: #eef2ff;
+  padding: 0.35rem 0.9rem;
+  border-radius: 9999px;
+  margin-bottom: 0.75rem;
+}
+
+.category-card.active {
+  border-color: var(--primary);
+  background: #f5f7ff;
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.12);
+}
+
+.category-meta {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #f1f5f9;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.category-arrow {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.category-card:hover .category-arrow,
+.category-card.active .category-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}

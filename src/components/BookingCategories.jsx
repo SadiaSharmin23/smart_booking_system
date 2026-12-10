@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAdmin } from '../context/AdminContext';
-import { Utensils, Bed, Stethoscope, Sun, Plane, Ticket } from 'lucide-react';
+import { Utensils, Bed, Stethoscope, Sun, Plane, Ticket, ArrowRight } from 'lucide-react';
 import './BookingCategories.css';
 
 const categories = [
@@ -13,7 +13,7 @@ const categories = [
 ];
 
 const BookingCategories = () => {
-  const { setPublicCategoryFilter } = useAdmin();
+  const { services, publicCategoryFilter, setPublicCategoryFilter } = useAdmin();
 
   const handleCategoryClick = (categoryTitle) => {
     setPublicCategoryFilter(categoryTitle);
@@ -27,17 +27,21 @@ const BookingCategories = () => {
     <section className="categories-section">
       <div className="categories-container">
         <div className="categories-header">
+          <span className="categories-eyebrow">Browse Categories</span>
           <h2 className="categories-title">What are you looking for?</h2>
-          <p className="categories-subtitle">Discover and book from our wide range of services</p>
+          <p className="categories-subtitle">Discover and book from our wide range of verified services</p>
         </div>
-        
+
         <div className="categories-grid">
           {categories.map((cat) => {
             const Icon = cat.icon;
+            const count = services.filter((s) => s.category === cat.title).length;
+            const isActive = publicCategoryFilter === cat.title;
+
             return (
-              <div 
-                key={cat.id} 
-                className="category-card"
+              <div
+                key={cat.id}
+                className={`category-card ${isActive ? 'active' : ''}`}
                 onClick={() => handleCategoryClick(cat.title)}
               >
                 <div className={`icon-container bg-${cat.color}-light`}>
@@ -45,6 +49,12 @@ const BookingCategories = () => {
                 </div>
                 <h3 className="category-name">{cat.title}</h3>
                 <p className="category-desc">{cat.description}</p>
+                <div className="category-meta">
+                  <span className="category-count">
+                    {count} {count === 1 ? 'Service' : 'Services'}
+                  </span>
+                  <ArrowRight size={14} className="category-arrow" />
+                </div>
               </div>
             );
           })}

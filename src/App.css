@@ -800,3 +800,15 @@
   background: #f1f5f9;
   border-color: #e2e8f0;
 }
+
+/* Prevent fixed navbar from covering anchored sections */
+#home,
+#services,
+#reviews,
+#contact {
+  scroll-margin-top: 84px;
+}
+
+.hero-section {
+  padding-top: 7.5rem !important;
+}

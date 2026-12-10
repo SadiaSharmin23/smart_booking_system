@@ -1,91 +1,73 @@
 .categories-section {
-  padding: 5rem 2rem;
-  background-color: transparent;
-  position: relative;
-  z-index: 10;
+  padding: 4.5rem 1.5rem;
+  background: #ffffff;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .categories-container {
-  max-width: 1280px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 
 .categories-header {
   text-align: center;
-  margin-bottom: 4rem;
+  max-width: 580px;
+  margin: 0 auto 3rem;
 }
 
 .categories-title {
   font-family: var(--font-heading);
-  font-size: 2.75rem;
-  font-weight: 800;
+  font-size: 2rem;
+  font-weight: 700;
   color: var(--text-main);
-  margin-bottom: 0.75rem;
-  letter-spacing: -1px;
+  margin-bottom: 0.6rem;
+  letter-spacing: -0.02em;
 }
 
 .categories-subtitle {
   color: var(--text-muted);
-  font-size: 1.15rem;
+  font-size: 1.02rem;
 }
 
 .categories-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1.25rem;
 }
 
 .category-card {
-  background: white;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 16px;
   padding: 1.5rem 1rem;
   text-align: center;
-  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-  border: 1px solid rgba(0,0,0,0.02);
   cursor: pointer;
+  transition: all 0.22s ease;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  position: relative;
-  overflow: hidden;
-}
-
-.category-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--primary);
-  opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
 .category-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.08);
-  border-color: rgba(79, 70, 229, 0.1);
-}
-
-.category-card:hover::before {
-  opacity: 1;
+  transform: translateY(-4px);
+  border-color: #c7d2fe;
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.08);
 }
 
 .icon-container {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.4s ease;
+  margin-bottom: 1rem;
+  transition: transform 0.22s ease;
 }
 
 .category-card:hover .icon-container {
-  transform: scale(1.1) rotate(8deg);
+  transform: scale(1.06);
 }
 
 .category-icon {
@@ -93,48 +75,45 @@
   height: 24px;
 }
 
+.bg-orange-light { background: #fff7ed; }
+.text-orange { color: #ea580c; }
+
+.bg-blue-light { background: #eff6ff; }
+.text-blue { color: #2563eb; }
+
+.bg-green-light { background: #ecfdf5; }
+.text-green { color: #059669; }
+
+.bg-yellow-light { background: #fefce8; }
+.text-yellow { color: #ca8a04; }
+
+.bg-purple-light { background: #eef2ff; }
+.text-purple { color: #4f46e5; }
+
+.bg-pink-light { background: #fdf2f8; }
+.text-pink { color: #db2777; }
+
 .category-name {
   font-family: var(--font-heading);
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--text-main);
-  letter-spacing: -0.3px;
+  margin-bottom: 0.25rem;
 }
 
 .category-desc {
+  font-size: 0.82rem;
   color: var(--text-muted);
-  font-size: 0.85rem;
-  line-height: 1.4;
 }
 
-/* Colors */
-.bg-orange-light { background: rgba(249, 115, 22, 0.1); }
-.text-orange { color: #F97316; }
-
-.bg-blue-light { background: rgba(14, 165, 233, 0.1); }
-.text-blue { color: #0EA5E9; }
-
-.bg-green-light { background: rgba(16, 185, 129, 0.1); }
-.text-green { color: #10B981; }
-
-.bg-yellow-light { background: rgba(234, 179, 8, 0.1); }
-.text-yellow { color: #EAB308; }
-
-.bg-purple-light { background: rgba(168, 85, 247, 0.1); }
-.text-purple { color: #A855F7; }
-
-.bg-pink-light { background: rgba(236, 72, 153, 0.1); }
-.text-pink { color: #EC4899; }
-
-@media (max-width: 768px) {
-  .categories-title {
-    font-size: 2.2rem;
-  }
+@media (max-width: 1024px) {
   .categories-grid {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 1.5rem;
+    grid-template-columns: repeat(3, 1fr);
   }
-  .categories-section {
-    padding: 3rem 1.5rem;
+}
+
+@media (max-width: 600px) {
+  .categories-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

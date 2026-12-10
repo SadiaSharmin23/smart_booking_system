@@ -5,6 +5,7 @@ import Hero from './components/Hero';
 import BookingCategories from './components/BookingCategories';
 import FeaturedServices from './components/FeaturedServices';
 import Feedback from './components/Feedback';
+import Contact from './components/Contact';
 import Footer from './components/Footer';
 import AdminLayout from './components/admin/layout/AdminLayout';
 import './App.css';
@@ -29,6 +30,7 @@ function MainAppContent() {
       <BookingCategories />
       <FeaturedServices />
       <Feedback />
+      <Contact />
       <Footer />
     </div>
   );

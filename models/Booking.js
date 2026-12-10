@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const bookingSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   customerName: { type: String, required: true },
   customerEmail: { type: String, required: true },
   customerPhone: { type: String },
@@ -10,7 +11,11 @@ const bookingSchema = new mongoose.Schema({
   bookingTime: { type: String, required: true },
   seats: { type: Number, required: true, min: 1 },
   totalPrice: { type: Number, required: true },
-  paymentStatus: { type: String, default: 'Paid' },
+  paymentMethod: { type: String, enum: ['Stripe', 'SSLCommerz', 'Card', 'bKash', 'Nagad', 'Sandbox'], default: 'Card' },
+  paymentStatus: { type: String, enum: ['Pending', 'Paid', 'Failed', 'Refunded'], default: 'Pending' },
+  paymentAccountMasked: { type: String },
+  transactionId: { type: String },
+  paidAt: { type: Date },
   bookingStatus: { type: String, default: 'Pending' },
   createdAt: { type: String }
 }, { collection: 'smart_booking' });

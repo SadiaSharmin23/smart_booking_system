@@ -14,7 +14,9 @@ const STORAGE_KEYS = {
   FEEDBACK: 'sb_admin_feedback_v1',
   SETTINGS: 'sb_admin_settings_v1',
   THEME: 'sb_admin_theme_v1',
-  AUTH: 'sb_admin_auth_v1'
+  AUTH: 'sb_admin_auth_v1',
+  TOKEN: 'sb_auth_token_v1',
+  USER: 'sb_auth_user_v1'
 };
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
@@ -57,32 +59,121 @@ export const AdminProvider = ({ children }) => {
   });
 
   // Admin Password Auth State ('booking123')
+  const [authToken, setAuthToken] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
+    } catch (e) {
+      return '';
+    }
+  });
+
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.USER);
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.AUTH);
-      return saved === 'true';
+      const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
+      const userRaw = localStorage.getItem(STORAGE_KEYS.USER);
+      const user = userRaw ? JSON.parse(userRaw) : null;
+      return saved === 'true' && Boolean(token) && user?.role === 'admin';
     } catch (e) {
       return false;
     }
   });
 
-  const loginAdmin = (password) => {
-    if (password === 'booking123') {
-      setIsAdminAuthenticated(true);
-      try {
+  const saveAuthSession = (token, user) => {
+    setAuthToken(token);
+    setAuthUser(user);
+    const isAdmin = user?.role === 'admin';
+    setIsAdminAuthenticated(isAdmin);
+    try {
+      localStorage.setItem(STORAGE_KEYS.TOKEN, token);
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      if (isAdmin) {
         localStorage.setItem(STORAGE_KEYS.AUTH, 'true');
-      } catch (e) {}
-      addToast('Admin Dashboard unlocked successfully!', 'success');
-      return true;
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.AUTH);
+      }
+    } catch (e) {}
+  };
+
+  const clearAuthSession = () => {
+    setAuthToken('');
+    setAuthUser(null);
+    setIsAdminAuthenticated(false);
+    setBookings([]);
+    try {
+      localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      localStorage.removeItem(STORAGE_KEYS.AUTH);
+    } catch (e) {}
+  };
+
+  const registerUser = async ({ name, email, password }) => {
+    try {
+      const response = await fetch(`${API_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { success: false, error: data.error || 'Registration failed' };
+      }
+      saveAuthSession(data.token, data.user);
+      addToast(`Welcome, ${data.user.name}! Account created.`, 'success');
+      return { success: true, user: data.user };
+    } catch (error) {
+      return { success: false, error: error.message };
     }
-    return false;
+  };
+
+  const loginUser = async ({ email, password }) => {
+    try {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { success: false, error: data.error || 'Invalid credentials' };
+      }
+      saveAuthSession(data.token, data.user);
+      addToast(`Signed in as ${data.user.name}`, 'success');
+      return { success: true, user: data.user };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const logoutUser = () => {
+    clearAuthSession();
+    addToast('Signed out.', 'info');
+  };
+
+  const loginAdmin = async (password, email = 'admin@smartbooking.com') => {
+    const result = await loginUser({ email, password });
+    if (!result.success) {
+      return { success: false, error: result.error };
+    }
+    if (result.user?.role !== 'admin') {
+      clearAuthSession();
+      return { success: false, error: 'Admin privileges required.' };
+    }
+    addToast('Admin Dashboard unlocked successfully!', 'success');
+    return { success: true };
   };
 
   const logoutAdmin = () => {
-    setIsAdminAuthenticated(false);
-    try {
-      localStorage.removeItem(STORAGE_KEYS.AUTH);
-    } catch (e) {}
+    clearAuthSession();
     addToast('Admin Dashboard locked.', 'info');
   };
 
@@ -102,32 +193,48 @@ export const AdminProvider = ({ children }) => {
   // Global Toast Notifications
   const [toasts, setToasts] = useState([]);
 
-  // Fetch initial data from MongoDB
+  const getAuthHeaders = () => ({
+    'Content-Type': 'application/json',
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+  });
+
+  // Fetch initial data from MongoDB when authenticated
   useEffect(() => {
+    if (!authToken) {
+      setServices(INITIAL_SERVICES);
+      setBookings([]);
+      return;
+    }
+
     const fetchData = async () => {
       try {
+        const headers = { Authorization: `Bearer ${authToken}` };
         const [servicesRes, bookingsRes] = await Promise.all([
-          fetch(`${API_URL}/api/services`),
-          fetch(`${API_URL}/api/bookings`)
+          fetch(`${API_URL}/api/services`, { headers }),
+          fetch(`${API_URL}/api/bookings`, { headers }),
         ]);
-        
+
+        if (servicesRes.status === 401 || bookingsRes.status === 401) {
+          clearAuthSession();
+          return;
+        }
+
         if (servicesRes.ok) {
           const servicesData = await servicesRes.json();
-          // Map _id to id for compatibility with existing UI
-          setServices(servicesData.map(s => ({ ...s, id: s._id })));
+          setServices(servicesData.map((s) => ({ ...s, id: s._id })));
         }
-        
+
         if (bookingsRes.ok) {
           const bookingsData = await bookingsRes.json();
-          setBookings(bookingsData.map(b => ({ ...b, id: b._id })));
+          setBookings(bookingsData.map((b) => ({ ...b, id: b._id })));
         }
       } catch (error) {
         console.error('Error fetching data:', error);
       }
     };
-    
+
     fetchData();
-  }, []);
+  }, [authToken]);
 
   // Sync to local storage
   // Local storage for services and bookings is disabled as we use MongoDB
@@ -185,9 +292,7 @@ export const AdminProvider = ({ children }) => {
     try {
       const response = await fetch(`${API_URL}/api/services`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify(newServiceData),
       });
 
@@ -225,19 +330,64 @@ export const AdminProvider = ({ children }) => {
     addToast(`Service "${target?.name || id}" deleted.`, 'info');
   };
 
+  // --- ONLINE PAYMENT (STRIPE CARD / BKASH / NAGAD) ---
+  const initiateOnlinePayment = async (payload) => {
+    const intentRes = await fetch(`${API_URL}/api/payments/create-intent`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        currency: 'BDT',
+        ...payload,
+      }),
+    });
+
+    const intentData = await intentRes.json();
+    if (!intentRes.ok) {
+      throw new Error(intentData.error || 'Failed to initiate payment');
+    }
+    return intentData;
+  };
+
+  const confirmOnlinePayment = async (payload) => {
+    const confirmRes = await fetch(`${API_URL}/api/payments/confirm`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    const confirmData = await confirmRes.json();
+    if (!confirmRes.ok) {
+      throw new Error(confirmData.error || 'Payment confirmation failed');
+    }
+    return confirmData;
+  };
+
+  const processOnlinePayment = async (payload) => {
+    const intentData = await initiateOnlinePayment(payload);
+    return confirmOnlinePayment({
+      transactionId: intentData.transactionId,
+      gateway: intentData.gateway,
+      channel: intentData.channel,
+      maskedAccount: intentData.maskedAccount,
+    });
+  };
+
   // --- CRUD ACTIONS FOR BOOKINGS ---
   const addBooking = async (bookingData) => {
     try {
       const response = await fetch(`${API_URL}/api/bookings`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           ...bookingData,
           createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
         })
       });
 
-      if (!response.ok) throw new Error('Failed to create booking');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to create booking');
+      }
 
       const savedBooking = await response.json();
       const bookingForState = { ...savedBooking, id: savedBooking._id };
@@ -248,7 +398,7 @@ export const AdminProvider = ({ children }) => {
     } catch (error) {
       console.error('Error adding booking:', error);
       addToast(`Error: ${error.message}`, 'error');
-      return null;
+      throw error;
     }
   };
 
@@ -256,7 +406,7 @@ export const AdminProvider = ({ children }) => {
     try {
       const response = await fetch(`${API_URL}/api/bookings/${id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ status: newBookingStatus })
       });
 
@@ -277,7 +427,8 @@ export const AdminProvider = ({ children }) => {
   const deleteBooking = async (id) => {
     try {
       const response = await fetch(`${API_URL}/api/bookings/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders(),
       });
 
       if (!response.ok) throw new Error('Failed to delete booking');
@@ -330,6 +481,11 @@ export const AdminProvider = ({ children }) => {
         setThemeMode,
         toggleTheme,
         isAdminAuthenticated,
+        authToken,
+        authUser,
+        registerUser,
+        loginUser,
+        logoutUser,
         loginAdmin,
         logoutAdmin,
         currentView,
@@ -349,6 +505,9 @@ export const AdminProvider = ({ children }) => {
         updateService,
         deleteService,
         addBooking,
+        initiateOnlinePayment,
+        confirmOnlinePayment,
+        processOnlinePayment,
         updateBookingStatus,
         deleteBooking,
         toggleFeedbackVisibility,

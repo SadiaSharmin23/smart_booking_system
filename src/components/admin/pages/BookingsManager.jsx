@@ -92,6 +92,16 @@ const BookingsManager = () => {
     return ['All', ...Array.from(names)];
   }, [services]);
 
+  const statusCounts = useMemo(() => {
+    const counts = { All: bookings.length, Pending: 0, Approved: 0, Confirmed: 0, Rejected: 0, Completed: 0, Cancelled: 0 };
+    bookings.forEach((b) => {
+      if (counts[b.bookingStatus] !== undefined) {
+        counts[b.bookingStatus] += 1;
+      }
+    });
+    return counts;
+  }, [bookings]);
+
   // Status Change Confirmation Trigger
   const handleRequestStatusChange = (booking, newStatus) => {
     if (booking.bookingStatus === newStatus) return;
@@ -118,6 +128,24 @@ const BookingsManager = () => {
       </div>
 
       <div className="admin-card-container">
+        {/* Quick Status Filter Tabs */}
+        <div className="status-quick-tabs">
+          {['All', 'Pending', 'Approved', 'Confirmed', 'Rejected', 'Completed', 'Cancelled'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className={`status-tab-pill ${statusFilter === tab ? 'active' : ''}`}
+              onClick={() => {
+                setStatusFilter(tab);
+                setCurrentPage(1);
+              }}
+            >
+              <span>{tab}</span>
+              <span className="status-tab-count">{statusCounts[tab] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+
         {/* Filters and Search Bar */}
         <div className="table-filter-bar">
           <div className="search-input-box">
@@ -144,7 +172,9 @@ const BookingsManager = () => {
             >
               <option value="All">All Booking Statuses</option>
               <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
               <option value="Confirmed">Confirmed</option>
+              <option value="Rejected">Rejected</option>
               <option value="Completed">Completed</option>
               <option value="Cancelled">Cancelled</option>
             </select>
@@ -248,19 +278,28 @@ const BookingsManager = () => {
                           <Eye size={15} />
                         </button>
 
-                        {/* Confirm Action Button */}
+                        {/* Approve & Reject Action Buttons for Pending Bookings */}
                         {b.bookingStatus === 'Pending' && (
-                          <button
-                            className="action-btn-sm btn-confirm"
-                            onClick={() => handleRequestStatusChange(b, 'Confirmed')}
-                            title="Confirm Booking"
-                          >
-                            <CheckCircle2 size={15} />
-                          </button>
+                          <>
+                            <button
+                              className="action-btn-label approve"
+                              onClick={() => handleRequestStatusChange(b, 'Approved')}
+                              title="Approve Booking (triggers Email & SMS)"
+                            >
+                              <CheckCircle2 size={14} /> Approve
+                            </button>
+                            <button
+                              className="action-btn-label reject"
+                              onClick={() => handleRequestStatusChange(b, 'Rejected')}
+                              title="Reject Booking (triggers Email & SMS)"
+                            >
+                              <XCircle size={14} /> Reject
+                            </button>
+                          </>
                         )}
 
                         {/* Complete Action Button */}
-                        {b.bookingStatus === 'Confirmed' && (
+                        {(b.bookingStatus === 'Confirmed' || b.bookingStatus === 'Approved') && (
                           <button
                             className="action-btn-sm btn-complete"
                             onClick={() => handleRequestStatusChange(b, 'Completed')}
@@ -271,7 +310,9 @@ const BookingsManager = () => {
                         )}
 
                         {/* Cancel Action Button */}
-                        {b.bookingStatus !== 'Cancelled' &&
+                        {b.bookingStatus !== 'Pending' &&
+                          b.bookingStatus !== 'Cancelled' &&
+                          b.bookingStatus !== 'Rejected' &&
                           b.bookingStatus !== 'Completed' && (
                             <button
                               className="action-btn-sm btn-cancel"
@@ -370,6 +411,33 @@ const BookingsManager = () => {
               <span className="lbl">Created Timestamp:</span>
               <span className="val font-mono">{viewBooking.createdAt}</span>
             </div>
+
+            {viewBooking.bookingStatus === 'Pending' && (
+              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem', justifyContent: 'flex-end' }}>
+                <button
+                  className="action-btn-label reject"
+                  style={{ padding: '8px 16px', fontSize: '0.88rem' }}
+                  onClick={() => {
+                    const target = viewBooking;
+                    setViewBooking(null);
+                    handleRequestStatusChange(target, 'Rejected');
+                  }}
+                >
+                  <XCircle size={16} /> Reject Booking
+                </button>
+                <button
+                  className="action-btn-label approve"
+                  style={{ padding: '8px 16px', fontSize: '0.88rem' }}
+                  onClick={() => {
+                    const target = viewBooking;
+                    setViewBooking(null);
+                    handleRequestStatusChange(target, 'Approved');
+                  }}
+                >
+                  <CheckCircle2 size={16} /> Approve Booking
+                </button>
+              </div>
+            )}
           </div>
         </Modal>
       )}
@@ -380,7 +448,12 @@ const BookingsManager = () => {
           isOpen={!!pendingStatusChange}
           onClose={() => setPendingStatusChange(null)}
           title="Confirm Status Update"
-          type={pendingStatusChange.targetStatus === 'Cancelled' ? 'warning' : 'info'}
+          type={
+            pendingStatusChange.targetStatus === 'Cancelled' ||
+            pendingStatusChange.targetStatus === 'Rejected'
+              ? 'warning'
+              : 'info'
+          }
           confirmText={`Update to ${pendingStatusChange.targetStatus}`}
           onConfirm={handleConfirmStatusChange}
         >

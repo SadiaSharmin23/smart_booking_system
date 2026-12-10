@@ -15,7 +15,7 @@
 }
 
 /* Booking & Payment Statuses */
-.status-confirmed, .status-active, .status-displayed, .status-paid, .status-completed {
+.status-confirmed, .status-approved, .status-active, .status-displayed, .status-paid, .status-completed {
   background-color: rgba(16, 185, 129, 0.12);
   color: #059669;
   border: 1px solid rgba(16, 185, 129, 0.25);
@@ -27,7 +27,7 @@
   border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
-.status-cancelled, .status-inactive, .status-hidden {
+.status-cancelled, .status-rejected, .status-inactive, .status-hidden {
   background-color: rgba(239, 68, 68, 0.12);
   color: #dc2626;
   border: 1px solid rgba(239, 68, 68, 0.25);
@@ -41,6 +41,7 @@
 
 /* Dark mode variations */
 .admin-dark-mode .status-confirmed, 
+.admin-dark-mode .status-approved,
 .admin-dark-mode .status-active, 
 .admin-dark-mode .status-displayed, 
 .admin-dark-mode .status-paid, 
@@ -56,6 +57,7 @@
 }
 
 .admin-dark-mode .status-cancelled, 
+.admin-dark-mode .status-rejected,
 .admin-dark-mode .status-inactive, 
 .admin-dark-mode .status-hidden {
   background-color: rgba(239, 68, 68, 0.2);

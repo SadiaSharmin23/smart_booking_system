@@ -5,28 +5,27 @@ import './AdminLogin.css';
 
 const AdminLogin = () => {
   const { loginAdmin, setCurrentView } = useAdmin();
+  const [email, setEmail] = useState('admin@smartbooking.com');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!password.trim()) {
-      setErrorMsg('Please enter the password');
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Please enter both email and password');
       return;
     }
 
     setIsSubmitting(true);
     setErrorMsg('');
 
-    setTimeout(() => {
-      const success = loginAdmin(password);
-      if (!success) {
-        setErrorMsg('Incorrect password. Access denied.');
-        setIsSubmitting(false);
-      }
-    }, 200);
+    const result = await loginAdmin(password, email.trim());
+    if (!result.success) {
+      setErrorMsg(result.error || 'Incorrect credentials. Access denied.');
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -51,6 +50,23 @@ const AdminLogin = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">
+          <div className="form-group">
+            <label className="form-label" htmlFor="admin-email">
+              Admin Email
+            </label>
+            <input
+              id="admin-email"
+              type="email"
+              placeholder="admin@smartbooking.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errorMsg) setErrorMsg('');
+              }}
+              className="form-control"
+            />
+          </div>
+
           <div className="form-group">
             <label className="form-label" htmlFor="admin-password">
               Admin Password

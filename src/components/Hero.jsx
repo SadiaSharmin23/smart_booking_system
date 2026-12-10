@@ -1,24 +1,148 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useAdmin } from '../context/AdminContext';
+import { Search, Calendar, LayoutGrid, ArrowRight, Users, Star, ShieldCheck } from 'lucide-react';
+import './Hero.css';
+
+const CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Doctor', 'Resort', 'Flight', 'Events'];
 
 const Hero = () => {
+  const { setPublicCategoryFilter } = useAdmin();
+  const [category, setCategory] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [date, setDate] = useState('');
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setPublicCategoryFilter(category);
+    const servicesSection = document.getElementById('services');
+    if (servicesSection) {
+      servicesSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
-    <main className="hero-section" id="home">
-      <div className="hero-container">
+    <main className="hero-banner-section" id="home">
+      <div className="hero-banner-overlay" />
+      <div className="hero-banner-container">
+        <div className="hero-banner-content">
+          <div className="hero-banner-pill">
+            <span>⚡ Book Smarter. Live Better.</span>
+          </div>
 
-        <div className="hero-content">
-
-
-          <h1 className="hero-title animate-fade-in-up delay-1">
+          <h1 className="hero-banner-title">
             Scheduling made <br />
-            <span className="text-gradient">Effortless & Smart</span>
+            <span className="text-gradient">Effortless &amp; Smart</span>
           </h1>
 
-          <p className="hero-subtitle animate-fade-in-up delay-2">
+          <p className="hero-banner-subtitle">
             The ultimate platform to manage your appointments, automate reminders,
             and grow your business without the manual overhead. Experience the
             future of booking today.
           </p>
 
+          <form className="hero-search-bar" onSubmit={handleSearch}>
+            <div className="hero-search-field">
+              <LayoutGrid size={17} className="hero-field-icon" />
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Select Category"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat === 'All' ? 'Select Category' : cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="hero-search-divider" />
+
+            <div className="hero-search-field hero-search-input-wrap">
+              <Search size={17} className="hero-field-icon" />
+              <input
+                type="text"
+                placeholder="Search services..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <div className="hero-search-divider" />
+
+            <div className="hero-search-field">
+              <Calendar size={17} className="hero-field-icon" />
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                aria-label="Select Date"
+              />
+            </div>
+
+            <button type="submit" className="btn btn-primary hero-search-btn">
+              <span>Search</span>
+              <ArrowRight size={16} />
+            </button>
+          </form>
+
+          <div className="hero-banner-stats">
+            <div className="hero-stat-item">
+              <div className="hero-stat-icon">
+                <Users size={18} />
+              </div>
+              <div>
+                <strong>10k+</strong>
+                <span>Active Users</span>
+              </div>
+            </div>
+
+            <div className="hero-stat-item">
+              <div className="hero-stat-icon star">
+                <Star size={18} fill="currentColor" />
+              </div>
+              <div>
+                <strong>4.9/5</strong>
+                <span>Average Rating</span>
+              </div>
+            </div>
+
+            <div className="hero-stat-item">
+              <div className="hero-stat-icon shield">
+                <ShieldCheck size={18} />
+              </div>
+              <div>
+                <strong>99.9%</strong>
+                <span>Uptime SLA</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+};
+
+export default Hero;
+
+/*
+// ============================================================================
+// PREVIOUS HERO (SAVED FOR REVERT IF NEEDED)
+// ============================================================================
+const OldHero = () => {
+  return (
+    <main className="hero-section" id="home">
+      <div className="hero-container">
+        <div className="hero-content">
+          <h1 className="hero-title animate-fade-in-up delay-1">
+            Scheduling made <br />
+            <span className="text-gradient">Effortless & Smart</span>
+          </h1>
+          <p className="hero-subtitle animate-fade-in-up delay-2">
+            The ultimate platform to manage your appointments, automate reminders,
+            and grow your business without the manual overhead. Experience the
+            future of booking today.
+          </p>
           <div className="hero-cta animate-fade-in-up delay-3">
             <button className="btn btn-primary large">
               Sell all services
@@ -27,100 +151,9 @@ const Hero = () => {
               </svg>
             </button>
           </div>
-
-          <div className="hero-stats animate-fade-in-up delay-4">
-            <div className="stat-item">
-              <h3 className="stat-value">10k+</h3>
-              <p className="stat-label">Active Users</p>
-            </div>
-            <div className="stat-divider"></div>
-            <div className="stat-item">
-              <h3 className="stat-value">99.9%</h3>
-              <p className="stat-label">Uptime SLA</p>
-            </div>
-            <div className="stat-divider"></div>
-            <div className="stat-item">
-              <div className="stars">
-                ★★★★★
-              </div>
-              <p className="stat-label">4.9/5 Rating</p>
-            </div>
-          </div>
         </div>
-
-        <div className="hero-visual animate-float">
-          <div className="glass-card main-dashboard">
-            <div className="card-header">
-              <div className="window-controls">
-                <span></span><span></span><span></span>
-              </div>
-              <div className="header-title">Dashboard</div>
-            </div>
-            <div className="card-body">
-              <div className="metrics-row">
-                <div className="metric-box pulse">
-                  <div className="metric-icon blue"></div>
-                  <div className="metric-details">
-                    <div className="line title"></div>
-                    <div className="line value"></div>
-                  </div>
-                </div>
-                <div className="metric-box">
-                  <div className="metric-icon purple"></div>
-                  <div className="metric-details">
-                    <div className="line title"></div>
-                    <div className="line value"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="upcoming-section">
-                <div className="section-header">
-                  <div className="line title-long"></div>
-                  <div className="btn-small"></div>
-                </div>
-                <div className="appointment-list">
-                  {[1, 2, 3].map((item) => (
-                    <div className="appointment-item" key={item}>
-                      <div className="avatar"></div>
-                      <div className="appointment-info">
-                        <div className="line name"></div>
-                        <div className="line time"></div>
-                      </div>
-                      <div className="hero-status-dot"></div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Floating Elements */}
-          <div className="glass-card floating-card notifications parallax-1">
-            <div className="icon-wrap green">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
-            </div>
-            <div className="notif-text">
-              <strong>Booking Confirmed</strong>
-              <span>Rose at 2:00 PM</span>
-            </div>
-          </div>
-
-          <div className="glass-card floating-card revenue parallax-2">
-            <div className="rev-header">Weekly Revenue</div>
-            <div className="chart-bars">
-              <div className="bar b1"></div>
-              <div className="bar b2"></div>
-              <div className="bar b3"></div>
-              <div className="bar b4"></div>
-              <div className="bar b5"></div>
-            </div>
-          </div>
-        </div>
-
       </div>
     </main>
   );
 };
-
-export default Hero;
+*/

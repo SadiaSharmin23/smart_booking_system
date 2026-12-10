@@ -1,5 +1,5 @@
 .how-it-works-section {
-  padding: 5rem 1.5rem;
+  padding: 5.5rem 1.5rem;
   background: #f8fafc;
   border-top: 1px solid #f1f5f9;
 }
@@ -12,7 +12,7 @@
 .how-it-works-header {
   text-align: center;
   max-width: 580px;
-  margin: 0 auto 3rem;
+  margin: 0 auto 3.5rem;
 }
 
 .how-eyebrow {
@@ -23,14 +23,14 @@
   letter-spacing: 0.08em;
   color: var(--primary);
   background: #eef2ff;
-  padding: 0.35rem 0.85rem;
+  padding: 0.35rem 0.9rem;
   border-radius: 9999px;
   margin-bottom: 0.75rem;
 }
 
 .how-title {
   font-family: var(--font-heading);
-  font-size: 2rem;
+  font-size: 2.15rem;
   font-weight: 700;
   color: var(--text-main);
   margin-bottom: 0.6rem;
@@ -43,69 +43,136 @@
   line-height: 1.6;
 }
 
+.how-grid-wrapper {
+  position: relative;
+}
+
+/* Dotted process connector line behind the 3 cards */
+.how-connector-line {
+  position: absolute;
+  top: 50%;
+  left: 12%;
+  right: 12%;
+  height: 0;
+  border-top: 2.5px dotted #a5b4fc;
+  transform: translateY(-50%);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .how-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
+  gap: 2rem;
 }
 
 .how-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 1.75rem;
-  transition: all 0.22s ease;
+  border-radius: 20px;
+  padding: 2rem 1.75rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.how-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #4f46e5, #6366f1);
+  opacity: 0;
+  transition: opacity 0.25s ease;
 }
 
 .how-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-6px);
   border-color: #c7d2fe;
-  box-shadow: 0 14px 28px rgba(79, 70, 229, 0.07);
+  box-shadow: 0 18px 36px rgba(79, 70, 229, 0.1);
+}
+
+.how-card:hover::before {
+  opacity: 1;
 }
 
 .how-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.4rem;
 }
 
 .how-icon-box {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   background: #eef2ff;
   color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.how-card:hover .how-icon-box {
+  background: var(--primary);
+  color: #ffffff;
+  transform: scale(1.05);
 }
 
 .how-step-badge {
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--primary);
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 0.3rem 0.7rem;
+  background: #eef2ff;
+  padding: 0.32rem 0.8rem;
   border-radius: 9999px;
 }
 
 .how-card-title {
   font-family: var(--font-heading);
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 700;
   color: var(--text-main);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
 }
 
 .how-card-desc {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   color: var(--text-muted);
-  line-height: 1.6;
+  line-height: 1.65;
+  margin-bottom: 1.4rem;
+}
+
+.how-card-footer {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.how-tag-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
 }
 
 @media (max-width: 900px) {
+  .how-connector-line {
+    display: none;
+  }
+
   .how-grid {
     grid-template-columns: 1fr;
   }

@@ -9,6 +9,7 @@ const STEPS = [
     description:
       'Browse verified restaurants, doctors, hotels, resorts, and events tailored to your needs.',
     icon: Search,
+    tag: '500+ Providers',
   },
   {
     step: '02',
@@ -16,6 +17,7 @@ const STEPS = [
     description:
       'Check real-time availability and select the time slot that fits your schedule.',
     icon: CalendarCheck,
+    tag: 'Live Slots',
   },
   {
     step: '03',
@@ -23,6 +25,7 @@ const STEPS = [
     description:
       'Get instant booking confirmation with automated email and SMS reminders.',
     icon: CheckCircle2,
+    tag: 'Instant Alerts',
   },
 ];
 
@@ -38,22 +41,28 @@ const HowItWorks = () => {
           </p>
         </div>
 
-        <div className="how-grid">
-          {STEPS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div key={item.step} className="how-card">
-                <div className="how-card-top">
-                  <div className="how-icon-box">
-                    <Icon size={22} />
+        <div className="how-grid-wrapper">
+          <div className="how-connector-line" aria-hidden="true" />
+          <div className="how-grid">
+            {STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.step} className="how-card">
+                  <div className="how-card-top">
+                    <div className="how-icon-box">
+                      <Icon size={22} />
+                    </div>
+                    <span className="how-step-badge">Step {item.step}</span>
                   </div>
-                  <span className="how-step-badge">Step {item.step}</span>
+                  <h3 className="how-card-title">{item.title}</h3>
+                  <p className="how-card-desc">{item.description}</p>
+                  <div className="how-card-footer">
+                    <span className="how-tag-pill">{item.tag}</span>
+                  </div>
                 </div>
-                <h3 className="how-card-title">{item.title}</h3>
-                <p className="how-card-desc">{item.description}</p>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

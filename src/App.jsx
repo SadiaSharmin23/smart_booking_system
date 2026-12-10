@@ -5,8 +5,10 @@ import Hero from './components/Hero';
 import HowItWorks from './components/HowItWorks';
 import BookingCategories from './components/BookingCategories';
 import FeaturedServices from './components/FeaturedServices';
+import WhyChooseUs from './components/WhyChooseUs';
 import Feedback from './components/Feedback';
 import CtaBanner from './components/CtaBanner';
+import FaqSection from './components/FaqSection';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
 import AdminLayout from './components/admin/layout/AdminLayout';
@@ -32,8 +34,10 @@ function MainAppContent() {
       <HowItWorks />
       <BookingCategories />
       <FeaturedServices />
+      <WhyChooseUs />
       <Feedback />
       <CtaBanner />
+      <FaqSection />
       <Contact />
       <Footer />
     </div>

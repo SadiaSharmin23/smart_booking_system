@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAdmin } from '../context/AdminContext';
 import { Utensils, Bed, Stethoscope, Sun, Plane, Ticket } from 'lucide-react';
 import './BookingCategories.css';
 
@@ -12,6 +13,16 @@ const categories = [
 ];
 
 const BookingCategories = () => {
+  const { setPublicCategoryFilter } = useAdmin();
+
+  const handleCategoryClick = (categoryTitle) => {
+    setPublicCategoryFilter(categoryTitle);
+    const servicesSection = document.getElementById('services');
+    if (servicesSection) {
+      servicesSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
     <section className="categories-section">
       <div className="categories-container">
@@ -24,7 +35,11 @@ const BookingCategories = () => {
           {categories.map((cat) => {
             const Icon = cat.icon;
             return (
-              <div key={cat.id} className="category-card">
+              <div 
+                key={cat.id} 
+                className="category-card"
+                onClick={() => handleCategoryClick(cat.title)}
+              >
                 <div className={`icon-container bg-${cat.color}-light`}>
                   <Icon className={`category-icon text-${cat.color}`} />
                 </div>

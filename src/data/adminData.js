@@ -188,7 +188,7 @@ export const INITIAL_FEEDBACK = [
 
 export const INITIAL_SETTINGS = {
   general: {
-    websiteName: "SmartBooking Admin",
+    websiteName: "SBS",
     adminEmail: "admin@smartbooking.io",
     contactNumber: "+1 (800) 555-BOOK",
     businessAddress: "750 Innovation Way, San Francisco, CA 94107"

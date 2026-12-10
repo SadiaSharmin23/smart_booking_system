@@ -13,29 +13,18 @@ const STORAGE_KEYS = {
   BOOKINGS: 'sb_admin_bookings_v1',
   FEEDBACK: 'sb_admin_feedback_v1',
   SETTINGS: 'sb_admin_settings_v1',
-  THEME: 'sb_admin_theme_v1'
+  THEME: 'sb_admin_theme_v1',
+  AUTH: 'sb_admin_auth_v1'
 };
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export const AdminProvider = ({ children }) => {
   // Services State
-  const [services, setServices] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.SERVICES);
-      return saved ? JSON.parse(saved) : INITIAL_SERVICES;
-    } catch (e) {
-      return INITIAL_SERVICES;
-    }
-  });
+  const [services, setServices] = useState([]);
 
   // Bookings State
-  const [bookings, setBookings] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
-      return saved ? JSON.parse(saved) : INITIAL_BOOKINGS;
-    } catch (e) {
-      return INITIAL_BOOKINGS;
-    }
-  });
+  const [bookings, setBookings] = useState([]);
 
   // Feedback State
   const [feedback, setFeedback] = useState(() => {
@@ -67,11 +56,44 @@ export const AdminProvider = ({ children }) => {
     }
   });
 
+  // Admin Password Auth State ('booking123')
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.AUTH);
+      return saved === 'true';
+    } catch (e) {
+      return false;
+    }
+  });
+
+  const loginAdmin = (password) => {
+    if (password === 'booking123') {
+      setIsAdminAuthenticated(true);
+      try {
+        localStorage.setItem(STORAGE_KEYS.AUTH, 'true');
+      } catch (e) {}
+      addToast('Admin Dashboard unlocked successfully!', 'success');
+      return true;
+    }
+    return false;
+  };
+
+  const logoutAdmin = () => {
+    setIsAdminAuthenticated(false);
+    try {
+      localStorage.removeItem(STORAGE_KEYS.AUTH);
+    } catch (e) {}
+    addToast('Admin Dashboard locked.', 'info');
+  };
+
   // Active View: 'website' | 'admin'
-  const [currentView, setCurrentView] = useState('admin');
+  const [currentView, setCurrentView] = useState('website');
 
   // Active Admin Page: 'dashboard' | 'services' | 'bookings' | 'feedback' | 'settings'
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  // Public frontend state
+  const [publicCategoryFilter, setPublicCategoryFilter] = useState('All');
 
   // Sidebar Collapsed State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -80,18 +102,46 @@ export const AdminProvider = ({ children }) => {
   // Global Toast Notifications
   const [toasts, setToasts] = useState([]);
 
-  // Sync to local storage
+  // Fetch initial data from MongoDB
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.SERVICES, JSON.stringify(services));
-    } catch (e) {}
-  }, [services]);
+    const fetchData = async () => {
+      try {
+        const [servicesRes, bookingsRes] = await Promise.all([
+          fetch(`${API_URL}/api/services`),
+          fetch(`${API_URL}/api/bookings`)
+        ]);
+        
+        if (servicesRes.ok) {
+          const servicesData = await servicesRes.json();
+          // Map _id to id for compatibility with existing UI
+          setServices(servicesData.map(s => ({ ...s, id: s._id })));
+        }
+        
+        if (bookingsRes.ok) {
+          const bookingsData = await bookingsRes.json();
+          setBookings(bookingsData.map(b => ({ ...b, id: b._id })));
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      }
+    };
+    
+    fetchData();
+  }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(bookings));
-    } catch (e) {}
-  }, [bookings]);
+  // Sync to local storage
+  // Local storage for services and bookings is disabled as we use MongoDB
+  // useEffect(() => {
+  //   try {
+  //     localStorage.setItem(STORAGE_KEYS.SERVICES, JSON.stringify(services));
+  //   } catch (e) {}
+  // }, [services]);
+
+  // useEffect(() => {
+  //   try {
+  //     localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(bookings));
+  //   } catch (e) {}
+  // }, [bookings]);
 
   useEffect(() => {
     try {
@@ -131,16 +181,35 @@ export const AdminProvider = ({ children }) => {
   };
 
   // --- CRUD ACTIONS FOR SERVICES ---
-  const addService = (newServiceData) => {
-    const newId = `SRV-${100 + services.length + 1}`;
-    const newService = {
-      ...newServiceData,
-      id: newId,
-      createdAt: new Date().toISOString().split('T')[0]
-    };
-    setServices((prev) => [newService, ...prev]);
-    addToast(`Service "${newService.name}" created successfully!`, 'success');
-    return newService;
+  const addService = async (newServiceData) => {
+    try {
+      const response = await fetch(`${API_URL}/api/services`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(newServiceData),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save service to database');
+      }
+
+      const savedService = await response.json();
+      
+      const serviceForState = {
+        ...savedService,
+        id: savedService._id || `SRV-${100 + services.length + 1}`,
+      };
+
+      setServices((prev) => [serviceForState, ...prev]);
+      addToast(`Service "${serviceForState.name}" created successfully!`, 'success');
+      return serviceForState;
+    } catch (error) {
+      console.error('Error adding service:', error);
+      addToast(`Error: ${error.message}`, 'error');
+      return null;
+    }
   };
 
   const updateService = (id, updatedFields) => {
@@ -157,29 +226,68 @@ export const AdminProvider = ({ children }) => {
   };
 
   // --- CRUD ACTIONS FOR BOOKINGS ---
-  const addBooking = (bookingData) => {
-    const newId = `BK-${9000 + bookings.length + 1}`;
-    const newBooking = {
-      ...bookingData,
-      id: newId,
-      createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
-    };
-    setBookings((prev) => [newBooking, ...prev]);
-    addToast(`Booking #${newId} created!`, 'success');
+  const addBooking = async (bookingData) => {
+    try {
+      const response = await fetch(`${API_URL}/api/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...bookingData,
+          createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
+        })
+      });
+
+      if (!response.ok) throw new Error('Failed to create booking');
+
+      const savedBooking = await response.json();
+      const bookingForState = { ...savedBooking, id: savedBooking._id };
+
+      setBookings((prev) => [bookingForState, ...prev]);
+      addToast(`Booking created successfully!`, 'success');
+      return bookingForState;
+    } catch (error) {
+      console.error('Error adding booking:', error);
+      addToast(`Error: ${error.message}`, 'error');
+      return null;
+    }
   };
 
-  const updateBookingStatus = (id, newBookingStatus) => {
-    setBookings((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, bookingStatus: newBookingStatus } : item
-      )
-    );
-    addToast(`Booking #${id} status changed to ${newBookingStatus}.`, 'success');
+  const updateBookingStatus = async (id, newBookingStatus) => {
+    try {
+      const response = await fetch(`${API_URL}/api/bookings/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newBookingStatus })
+      });
+
+      if (!response.ok) throw new Error('Failed to update status');
+
+      setBookings((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, bookingStatus: newBookingStatus } : item
+        )
+      );
+      addToast(`Booking status changed to ${newBookingStatus}.`, 'success');
+    } catch (error) {
+      console.error('Error updating booking status:', error);
+      addToast(`Error: ${error.message}`, 'error');
+    }
   };
 
-  const deleteBooking = (id) => {
-    setBookings((prev) => prev.filter((item) => item.id !== id));
-    addToast(`Booking #${id} removed.`, 'info');
+  const deleteBooking = async (id) => {
+    try {
+      const response = await fetch(`${API_URL}/api/bookings/${id}`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) throw new Error('Failed to delete booking');
+
+      setBookings((prev) => prev.filter((item) => item.id !== id));
+      addToast(`Booking removed.`, 'info');
+    } catch (error) {
+      console.error('Error deleting booking:', error);
+      addToast(`Error: ${error.message}`, 'error');
+    }
   };
 
   // --- CRUD ACTIONS FOR FEEDBACK ---
@@ -207,20 +315,6 @@ export const AdminProvider = ({ children }) => {
     addToast('Admin settings saved successfully!', 'success');
   };
 
-  const resetAllData = () => {
-    setServices(INITIAL_SERVICES);
-    setBookings(INITIAL_BOOKINGS);
-    setFeedback(INITIAL_FEEDBACK);
-    setSettings(INITIAL_SETTINGS);
-    setThemeMode('light');
-    localStorage.removeItem(STORAGE_KEYS.SERVICES);
-    localStorage.removeItem(STORAGE_KEYS.BOOKINGS);
-    localStorage.removeItem(STORAGE_KEYS.FEEDBACK);
-    localStorage.removeItem(STORAGE_KEYS.SETTINGS);
-    localStorage.removeItem(STORAGE_KEYS.THEME);
-    addToast('All demo data reset to default factory state!', 'warning');
-  };
-
   const toggleTheme = () => {
     setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
@@ -235,6 +329,9 @@ export const AdminProvider = ({ children }) => {
         themeMode,
         setThemeMode,
         toggleTheme,
+        isAdminAuthenticated,
+        loginAdmin,
+        logoutAdmin,
         currentView,
         setCurrentView,
         activeTab,
@@ -243,6 +340,8 @@ export const AdminProvider = ({ children }) => {
         setIsSidebarCollapsed,
         isMobileMenuOpen,
         setIsMobileMenuOpen,
+        publicCategoryFilter,
+        setPublicCategoryFilter,
         toasts,
         addToast,
         removeToast,
@@ -254,8 +353,7 @@ export const AdminProvider = ({ children }) => {
         deleteBooking,
         toggleFeedbackVisibility,
         deleteFeedback,
-        updateSettings,
-        resetAllData
+        updateSettings
       }}
     >
       {children}

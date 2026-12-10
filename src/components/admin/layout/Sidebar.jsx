@@ -63,9 +63,7 @@ const Sidebar = () => {
               <Sparkles size={20} className="brand-logo-icon" />
             </div>
             {!isSidebarCollapsed && (
-              <span className="brand-title">
-                {settings.general.websiteName || 'SmartBooking'}
-              </span>
+              <span className="brand-title">SBS Admin</span>
             )}
           </div>
 

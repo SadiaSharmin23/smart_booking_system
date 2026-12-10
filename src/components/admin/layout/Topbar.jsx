@@ -5,14 +5,10 @@ import {
   Sun,
   Moon,
   Bell,
-  Search,
-  PlusCircle,
   ChevronDown,
-  User,
   ShieldCheck,
   LogOut,
-  Sparkles,
-  RotateCcw
+  Lock
 } from 'lucide-react';
 import './Topbar.css';
 
@@ -24,8 +20,8 @@ const Topbar = () => {
     themeMode,
     toggleTheme,
     bookings,
-    resetAllData,
-    setCurrentView
+    setCurrentView,
+    logoutAdmin
   } = useAdmin();
 
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -70,16 +66,6 @@ const Topbar = () => {
       </div>
 
       <div className="topbar-right">
-        {/* Reset Demo Data Button */}
-        <button
-          className="topbar-icon-btn reset-btn"
-          onClick={resetAllData}
-          title="Reset Demo Data"
-        >
-          <RotateCcw size={16} />
-          <span className="btn-label-desktop">Reset Demo</span>
-        </button>
-
         {/* Theme Toggle */}
         <button
           className="topbar-icon-btn theme-toggle-btn"
@@ -164,8 +150,8 @@ const Topbar = () => {
               className="user-avatar"
             />
             <div className="user-details-desktop">
-              <span className="user-name">Sarah Jenkins</span>
-              <span className="user-role">Super Admin</span>
+              <span className="user-name">Smart_booking_system</span>
+              <span className="user-role">Admin</span>
             </div>
             <ChevronDown size={14} className="user-chevron" />
           </div>
@@ -173,8 +159,9 @@ const Topbar = () => {
           {isProfileMenuOpen && (
             <div className="dropdown-menu profile-dropdown">
               <div className="profile-info-header">
-                <p className="p-name">Sarah Jenkins</p>
-                <p className="p-email">sarah.admin@smartbooking.io</p>
+                <p className="p-name">Smart_booking_system</p>
+                <p className="p-email">smartbooking@gmail.com
+                </p>
               </div>
               <div className="dropdown-divider" />
               <button
@@ -186,6 +173,16 @@ const Topbar = () => {
               >
                 <ShieldCheck size={16} />
                 <span>Account Settings</span>
+              </button>
+              <button
+                className="dropdown-item"
+                onClick={() => {
+                  logoutAdmin();
+                  setIsProfileMenuOpen(false);
+                }}
+              >
+                <Lock size={16} />
+                <span>Lock Dashboard</span>
               </button>
               <button
                 className="dropdown-item"

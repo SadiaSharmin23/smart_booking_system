@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAdmin } from '../../../context/AdminContext';
 import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
+import { formatEmail, formatBDT } from '../../../utils/formatters';
 import {
   ConciergeBell,
   CalendarCheck,
@@ -114,7 +115,7 @@ const DashboardOverview = () => {
                     <td>
                       <div className="cust-cell">
                         <span className="cust-name">{b.customerName}</span>
-                        <span className="cust-email">{b.customerEmail}</span>
+                        <span className="cust-email">{formatEmail(b.customerEmail)}</span>
                       </div>
                     </td>
                     <td className="truncate-cell">{b.serviceName}</td>
@@ -227,7 +228,7 @@ const DashboardOverview = () => {
             </div>
             <div className="detail-row">
               <span className="lbl">Total Price:</span>
-              <span className="val font-bold">${selectedBooking.totalPrice}</span>
+              <span className="val font-bold">{formatBDT(selectedBooking.totalPrice)}</span>
             </div>
             <div className="detail-row">
               <span className="lbl">Status:</span>

@@ -7,7 +7,6 @@ const StatusBadge = ({ status, type = 'booking' }) => {
   
   return (
     <span className={`status-badge badge-${type} status-${normalized}`}>
-      <span className="badge-dot"></span>
       {status}
     </span>
   );

@@ -4,6 +4,7 @@ import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
 import Pagination from '../common/Pagination';
 import EmptyState from '../common/EmptyState';
+import { formatEmail, formatBDT } from '../../../utils/formatters';
 import {
   Search,
   Filter,
@@ -218,7 +219,7 @@ const BookingsManager = () => {
                     <td>
                       <div className="cust-cell">
                         <span className="cust-name">{b.customerName}</span>
-                        <span className="cust-email">{b.customerEmail}</span>
+                        <span className="cust-email">{formatEmail(b.customerEmail)}</span>
                       </div>
                     </td>
                     <td className="truncate-cell">{b.serviceName}</td>
@@ -229,7 +230,7 @@ const BookingsManager = () => {
                       </div>
                     </td>
                     <td className="font-semibold">{b.seats}</td>
-                    <td className="font-bold">${b.totalPrice}</td>
+                    <td className="font-bold">{formatBDT(b.totalPrice)}</td>
                     <td>
                       <StatusBadge status={b.paymentStatus} type="payment" />
                     </td>
@@ -351,7 +352,7 @@ const BookingsManager = () => {
             </div>
             <div className="detail-row">
               <span className="lbl">Total Price Charged:</span>
-              <span className="val font-bold">${viewBooking.totalPrice}</span>
+              <span className="val font-bold">{formatBDT(viewBooking.totalPrice)}</span>
             </div>
             <div className="detail-row">
               <span className="lbl">Payment Status:</span>

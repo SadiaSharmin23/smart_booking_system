@@ -87,7 +87,7 @@ const Hero = () => {
                         <div className="line name"></div>
                         <div className="line time"></div>
                       </div>
-                      <div className="status-badge"></div>
+                      <div className="hero-status-dot"></div>
                     </div>
                   ))}
                 </div>

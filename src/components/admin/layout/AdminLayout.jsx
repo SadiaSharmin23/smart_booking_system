@@ -3,6 +3,7 @@ import { useAdmin } from '../../../context/AdminContext';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import Toast from '../common/Toast';
+import AdminLogin from '../common/AdminLogin';
 import DashboardOverview from '../pages/DashboardOverview';
 import ServicesManager from '../pages/ServicesManager';
 import BookingsManager from '../pages/BookingsManager';
@@ -11,7 +12,16 @@ import SettingsManager from '../pages/SettingsManager';
 import './AdminLayout.css';
 
 const AdminLayout = () => {
-  const { activeTab, isSidebarCollapsed } = useAdmin();
+  const { activeTab, isSidebarCollapsed, isAdminAuthenticated } = useAdmin();
+
+  if (!isAdminAuthenticated) {
+    return (
+      <>
+        <AdminLogin />
+        <Toast />
+      </>
+    );
+  }
 
   const renderActivePage = () => {
     switch (activeTab) {

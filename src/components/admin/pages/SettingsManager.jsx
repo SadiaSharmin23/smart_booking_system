@@ -7,7 +7,6 @@ import {
   BellRing,
   Moon,
   Save,
-  RotateCcw,
   CheckCircle2,
   Building,
   Mail,
@@ -19,7 +18,7 @@ import {
 import './SettingsManager.css';
 
 const SettingsManager = () => {
-  const { settings, updateSettings, resetAllData, themeMode, setThemeMode, addToast } =
+  const { settings, updateSettings, themeMode, setThemeMode, addToast } =
     useAdmin();
 
   const [activeSection, setActiveSection] = useState('general');
@@ -427,14 +426,6 @@ const SettingsManager = () => {
 
             {/* Actions Bar */}
             <div className="form-actions" style={{ marginTop: '2rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={resetAllData}
-              >
-                <RotateCcw size={16} style={{ marginRight: '6px' }} />
-                Reset Demo Factory State
-              </button>
 
               <button type="submit" className="btn btn-primary">
                 <Save size={16} style={{ marginRight: '6px' }} />

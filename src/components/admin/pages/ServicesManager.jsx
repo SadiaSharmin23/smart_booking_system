@@ -4,6 +4,7 @@ import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
 import Pagination from '../common/Pagination';
 import EmptyState from '../common/EmptyState';
+import { formatBDT } from '../../../utils/formatters';
 import {
   Plus,
   Search,
@@ -12,9 +13,7 @@ import {
   Edit,
   Trash2,
   Image as ImageIcon,
-  Sparkles,
   ArrowLeft,
-  RotateCcw,
   CheckCircle2,
   Star
 } from 'lucide-react';
@@ -22,30 +21,61 @@ import './ServicesManager.css';
 
 const CATEGORIES = [
   'All Categories',
-  'Spa & Wellness',
-  'Adventure & Tours',
-  'Luxury Stay',
-  'Dining & Culinary',
-  'Event Spaces',
-  'Fitness & Sports'
+  'Restaurant',
+  'Hotel',
+  'Doctor',
+  'Resort',
+  'Flight',
+  'Events'
 ];
+
+const getDynamicFieldLabels = (category) => {
+  switch (category) {
+    case 'Restaurant':
+      return { seats: 'Table Size (Persons)', duration: 'Reservation Duration (e.g. 2 Hours)' };
+    case 'Hotel':
+      return { seats: 'Guests per Room', duration: 'Check-in/Out Time (e.g. 1 Night)' };
+    case 'Doctor':
+      return { seats: 'Appointments per Day', duration: 'Consultation Time (e.g. 30 Mins)' };
+    case 'Resort':
+      return { seats: 'Max Guests per Package', duration: 'Package Duration (e.g. 3 Days)' };
+    case 'Flight':
+      return { seats: 'Available Tickets', duration: 'Flight Time (e.g. 5 Hours)' };
+    case 'Events':
+      return { seats: 'Total Tickets', duration: 'Event Duration (e.g. 4 Hours)' };
+    default:
+      return { seats: 'Available Seats', duration: 'Duration' };
+  }
+};
+
+const getDefaultImageForCategory = (category) => {
+  switch (category) {
+    case 'Restaurant':
+      return 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80';
+    case 'Hotel':
+      return 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
+    case 'Doctor':
+      return 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=800&q=80';
+    case 'Resort':
+      return 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80';
+    case 'Flight':
+      return 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=800&q=80';
+    case 'Events':
+      return 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
+    default:
+      return 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80';
+  }
+};
 
 const INITIAL_FORM_STATE = {
   name: '',
-  category: 'Spa & Wellness',
+  category: 'Restaurant',
   price: '',
   availableSeats: '',
   location: '',
-  duration: '',
+  duration: '2 Hours',
   imageUrl: '',
-  galleryImagesStr: '',
   shortDescription: '',
-  fullDescription: '',
-  featuresStr: '',
-  includedItemsStr: '',
-  excludedItemsStr: '',
-  bookingRules: '',
-  cancellationPolicy: '',
   status: 'Active',
   isFeatured: false
 };
@@ -53,7 +83,7 @@ const INITIAL_FORM_STATE = {
 const ServicesManager = () => {
   const { services, addService, updateService, deleteService, addToast } = useAdmin();
 
-  // Mode: 'list' | 'add' | 'edit'
+  // Mode: 'list' | 'select_category' | 'add' | 'edit'
   const [viewMode, setViewMode] = useState('list');
   const [editingServiceId, setEditingServiceId] = useState(null);
 
@@ -118,21 +148,25 @@ const ServicesManager = () => {
     if (!formData.name.trim()) errors.name = 'Service name is required';
     if (!formData.price || Number(formData.price) <= 0) errors.price = 'Valid price is required';
     if (!formData.availableSeats || Number(formData.availableSeats) < 0)
-      errors.availableSeats = 'Seat count required';
+      errors.availableSeats = 'Seat count is required';
     if (!formData.location.trim()) errors.location = 'Location is required';
-    if (!formData.duration.trim()) errors.duration = 'Duration is required';
     if (!formData.shortDescription.trim())
-      errors.shortDescription = 'Short description is required';
+      errors.shortDescription = 'Service description is required';
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  // Open Form for Add
+  // Open Category Selection for Add
   const handleOpenAddForm = () => {
     setFormData(INITIAL_FORM_STATE);
     setFormErrors({});
     setEditingServiceId(null);
+    setViewMode('select_category');
+  };
+
+  const selectCategoryForNewService = (category) => {
+    setFormData((prev) => ({ ...prev, category }));
     setViewMode('add');
   };
 
@@ -140,20 +174,13 @@ const ServicesManager = () => {
   const handleOpenEditForm = (srv) => {
     setFormData({
       name: srv.name || '',
-      category: srv.category || 'Spa & Wellness',
+      category: srv.category || 'Restaurant',
       price: srv.price || '',
       availableSeats: srv.availableSeats || '',
       location: srv.location || '',
-      duration: srv.duration || '',
+      duration: srv.duration || '2 Hours',
       imageUrl: srv.imageUrl || '',
-      galleryImagesStr: Array.isArray(srv.galleryImages) ? srv.galleryImages.join(', ') : '',
-      shortDescription: srv.shortDescription || '',
-      fullDescription: srv.fullDescription || '',
-      featuresStr: Array.isArray(srv.features) ? srv.features.join(', ') : '',
-      includedItemsStr: Array.isArray(srv.includedItems) ? srv.includedItems.join(', ') : '',
-      excludedItemsStr: Array.isArray(srv.excludedItems) ? srv.excludedItems.join(', ') : '',
-      bookingRules: srv.bookingRules || '',
-      cancellationPolicy: srv.cancellationPolicy || '',
+      shortDescription: srv.shortDescription || srv.fullDescription || '',
       status: srv.status || 'Active',
       isFeatured: !!srv.isFeatured
     });
@@ -163,7 +190,7 @@ const ServicesManager = () => {
   };
 
   // Submit Form
-  const handleSubmitForm = (e) => {
+  const handleSubmitForm = async (e) => {
     e.preventDefault();
     if (!validateForm()) {
       addToast('Please fix the validation errors in the form.', 'error');
@@ -176,37 +203,25 @@ const ServicesManager = () => {
       price: Number(formData.price),
       availableSeats: Number(formData.availableSeats),
       location: formData.location.trim(),
-      duration: formData.duration.trim(),
+      duration: formData.duration.trim() || '2 Hours',
       imageUrl:
         formData.imageUrl.trim() ||
-        'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80',
-      galleryImages: formData.galleryImagesStr
-        ? formData.galleryImagesStr.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
+        getDefaultImageForCategory(formData.category),
       shortDescription: formData.shortDescription.trim(),
-      fullDescription: formData.fullDescription.trim(),
-      features: formData.featuresStr
-        ? formData.featuresStr.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
-      includedItems: formData.includedItemsStr
-        ? formData.includedItemsStr.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
-      excludedItems: formData.excludedItemsStr
-        ? formData.excludedItemsStr.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
-      bookingRules: formData.bookingRules.trim(),
-      cancellationPolicy: formData.cancellationPolicy.trim(),
+      fullDescription: formData.shortDescription.trim(),
       status: formData.status,
       isFeatured: formData.isFeatured
     };
 
     if (viewMode === 'edit' && editingServiceId) {
       updateService(editingServiceId, processedData);
+      setViewMode('list');
     } else {
-      addService(processedData);
+      const added = await addService(processedData);
+      if (added) {
+        setViewMode('list');
+      }
     }
-
-    setViewMode('list');
   };
 
   return (
@@ -231,8 +246,30 @@ const ServicesManager = () => {
         )}
       </div>
 
+      {/* SELECT CATEGORY VIEW */}
+      {viewMode === 'select_category' && (
+        <div className="admin-card-container form-card-box">
+          <div className="form-box-header">
+            <h3>Select Service Category</h3>
+            <p>Choose the appropriate category for the new service to display relevant fields.</p>
+          </div>
+          <div className="categories-selection-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '15px', padding: '20px 0' }}>
+            {CATEGORIES.filter((c) => c !== 'All Categories').map((cat) => (
+              <button 
+                key={cat} 
+                className="btn btn-outline" 
+                style={{ height: '100px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}
+                onClick={() => selectCategoryForNewService(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* FORM VIEW (ADD / EDIT) */}
-      {viewMode !== 'list' && (
+      {(viewMode === 'add' || viewMode === 'edit') && (
         <div className="admin-card-container form-card-box">
           <div className="form-box-header">
             <h3>{viewMode === 'edit' ? `Edit Service (${editingServiceId})` : 'Add New Service'}</h3>
@@ -240,22 +277,21 @@ const ServicesManager = () => {
           </div>
 
           <form onSubmit={handleSubmitForm} className="service-form">
+            {/* Row 1: Name & Category */}
             <div className="form-grid-2">
-              {/* Service Name */}
-              <div className="form-group">
+              <div className="form-group" style={{ flex: 2 }}>
                 <label className="form-label required">Service Name</label>
                 <input
                   type="text"
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
-                  placeholder="e.g. Aura Luxury Spa & Wellness Retreat"
+                  placeholder="e.g. Meetup Table, Grand Suite, Luxury Spa"
                   className={`form-control ${formErrors.name ? 'is-invalid' : ''}`}
                 />
                 {formErrors.name && <span className="error-msg">{formErrors.name}</span>}
               </div>
 
-              {/* Category */}
               <div className="form-group">
                 <label className="form-label required">Category</label>
                 <select
@@ -273,8 +309,8 @@ const ServicesManager = () => {
               </div>
             </div>
 
+            {/* Row 2: Price, Available Seats, Duration, Status */}
             <div className="form-grid-4">
-              {/* Price */}
               <div className="form-group">
                 <label className="form-label required">Price ($)</label>
                 <input
@@ -289,9 +325,8 @@ const ServicesManager = () => {
                 {formErrors.price && <span className="error-msg">{formErrors.price}</span>}
               </div>
 
-              {/* Seats */}
               <div className="form-group">
-                <label className="form-label required">Available Seats</label>
+                <label className="form-label required">{getDynamicFieldLabels(formData.category).seats}</label>
                 <input
                   type="number"
                   name="availableSeats"
@@ -306,23 +341,18 @@ const ServicesManager = () => {
                 )}
               </div>
 
-              {/* Duration */}
               <div className="form-group">
-                <label className="form-label required">Duration</label>
+                <label className="form-label">{getDynamicFieldLabels(formData.category).duration}</label>
                 <input
                   type="text"
                   name="duration"
                   value={formData.duration}
                   onChange={handleInputChange}
-                  placeholder="e.g. 2 Hours, Full Day"
-                  className={`form-control ${formErrors.duration ? 'is-invalid' : ''}`}
+                  placeholder="e.g. 2 Hours, Per Night"
+                  className="form-control"
                 />
-                {formErrors.duration && (
-                  <span className="error-msg">{formErrors.duration}</span>
-                )}
               </div>
 
-              {/* Status */}
               <div className="form-group">
                 <label className="form-label required">Status</label>
                 <select
@@ -337,8 +367,8 @@ const ServicesManager = () => {
               </div>
             </div>
 
+            {/* Row 3: Location & Image URL */}
             <div className="form-grid-2">
-              {/* Location */}
               <div className="form-group">
                 <label className="form-label required">Location</label>
                 <input
@@ -346,7 +376,7 @@ const ServicesManager = () => {
                   name="location"
                   value={formData.location}
                   onChange={handleInputChange}
-                  placeholder="e.g. Tower A, Grand Sunset Resort"
+                  placeholder="e.g. Sylhet, Grand Sunset Resort"
                   className={`form-control ${formErrors.location ? 'is-invalid' : ''}`}
                 />
                 {formErrors.location && (
@@ -354,7 +384,6 @@ const ServicesManager = () => {
                 )}
               </div>
 
-              {/* Primary Image URL */}
               <div className="form-group">
                 <label className="form-label">Cover Image URL</label>
                 <input
@@ -368,28 +397,15 @@ const ServicesManager = () => {
               </div>
             </div>
 
-            {/* Gallery Images */}
+            {/* Row 4: Description */}
             <div className="form-group">
-              <label className="form-label">Gallery Image URLs (Comma-separated)</label>
-              <input
-                type="text"
-                name="galleryImagesStr"
-                value={formData.galleryImagesStr}
-                onChange={handleInputChange}
-                placeholder="https://image1.jpg, https://image2.jpg"
-                className="form-control"
-              />
-            </div>
-
-            {/* Short Description */}
-            <div className="form-group">
-              <label className="form-label required">Short Summary Description</label>
-              <input
-                type="text"
+              <label className="form-label required">Service Description</label>
+              <textarea
                 name="shortDescription"
                 value={formData.shortDescription}
                 onChange={handleInputChange}
-                placeholder="Brief 1-sentence teaser overview..."
+                rows={3}
+                placeholder="Clear summary description of this booking service..."
                 className={`form-control ${formErrors.shortDescription ? 'is-invalid' : ''}`}
               />
               {formErrors.shortDescription && (
@@ -397,86 +413,7 @@ const ServicesManager = () => {
               )}
             </div>
 
-            {/* Full Description */}
-            <div className="form-group">
-              <label className="form-label">Full Comprehensive Description</label>
-              <textarea
-                name="fullDescription"
-                value={formData.fullDescription}
-                onChange={handleInputChange}
-                rows={4}
-                placeholder="Describe the complete package experience, itinerary, and highlights..."
-                className="form-control"
-              />
-            </div>
-
-            {/* Features & Amenities */}
-            <div className="form-grid-3">
-              <div className="form-group">
-                <label className="form-label">Key Features (Comma-separated)</label>
-                <input
-                  type="text"
-                  name="featuresStr"
-                  value={formData.featuresStr}
-                  onChange={handleInputChange}
-                  placeholder="Hot Stone, Sauna, Free Wi-Fi"
-                  className="form-control"
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Included Items (Comma-separated)</label>
-                <input
-                  type="text"
-                  name="includedItemsStr"
-                  value={formData.includedItemsStr}
-                  onChange={handleInputChange}
-                  placeholder="Bathrobe, Snacks, Drinks"
-                  className="form-control"
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Excluded Items (Comma-separated)</label>
-                <input
-                  type="text"
-                  name="excludedItemsStr"
-                  value={formData.excludedItemsStr}
-                  onChange={handleInputChange}
-                  placeholder="Grooming Kits, Hotel Transfer"
-                  className="form-control"
-                />
-              </div>
-            </div>
-
-            {/* Rules & Policy */}
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label">Booking Rules</label>
-                <input
-                  type="text"
-                  name="bookingRules"
-                  value={formData.bookingRules}
-                  onChange={handleInputChange}
-                  placeholder="e.g. Please arrive 15 min early. Min age 16."
-                  className="form-control"
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Cancellation Policy</label>
-                <input
-                  type="text"
-                  name="cancellationPolicy"
-                  value={formData.cancellationPolicy}
-                  onChange={handleInputChange}
-                  placeholder="e.g. Free cancellation up to 24h prior."
-                  className="form-control"
-                />
-              </div>
-            </div>
-
-            {/* Featured Switch */}
+            {/* Row 5: Featured Switch */}
             <div className="form-group checkbox-group">
               <label className="toggle-switch">
                 <input
@@ -490,20 +427,18 @@ const ServicesManager = () => {
               <span className="checkbox-label font-semibold">Highlight as Featured Service</span>
             </div>
 
-            {/* Buttons */}
+            {/* Action Buttons */}
             <div className="form-actions">
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setFormData(INITIAL_FORM_STATE)}
+                onClick={() => setViewMode('list')}
               >
-                <RotateCcw size={16} style={{ marginRight: '6px' }} />
-                Reset Form
+                Cancel
               </button>
-
               <button type="submit" className="btn btn-primary">
                 <CheckCircle2 size={16} style={{ marginRight: '6px' }} />
-                Save Service
+                {viewMode === 'edit' ? 'Update Service' : 'Create Service'}
               </button>
             </div>
           </form>
@@ -609,7 +544,7 @@ const ServicesManager = () => {
                       <td>
                         <span className="category-tag">{srv.category}</span>
                       </td>
-                      <td className="font-bold">${srv.price}</td>
+                      <td className="font-bold">{formatBDT(srv.price)}</td>
                       <td>{srv.availableSeats} Seats</td>
                       <td>
                         <StatusBadge status={srv.status} type="service" />
@@ -690,7 +625,7 @@ const ServicesManager = () => {
               <div className="detail-meta-grid">
                 <div>
                   <span className="meta-lbl">Price</span>
-                  <span className="meta-val font-bold">${viewDetailService.price}</span>
+                  <span className="meta-val font-bold">{formatBDT(viewDetailService.price)}</span>
                 </div>
                 <div>
                   <span className="meta-lbl">Duration</span>

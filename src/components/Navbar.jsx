@@ -9,27 +9,6 @@ const Navbar = () => {
     <nav className="navbar">
       <div className="nav-container">
         <div className="nav-brand" onClick={() => setCurrentView('website')}>
-          <div className="logo-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#paint0_linear)"/>
-              <path d="M2 17L12 22L22 17" stroke="url(#paint1_linear)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M2 12L12 17L22 12" stroke="url(#paint2_linear)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <defs>
-                <linearGradient id="paint0_linear" x1="2" y1="7" x2="22" y2="7" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#4F46E5"/>
-                  <stop offset="1" stopColor="#0ea5e9"/>
-                </linearGradient>
-                <linearGradient id="paint1_linear" x1="2" y1="19.5" x2="22" y2="19.5" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#4F46E5"/>
-                  <stop offset="1" stopColor="#0ea5e9"/>
-                </linearGradient>
-                <linearGradient id="paint2_linear" x1="2" y1="14.5" x2="22" y2="14.5" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#4F46E5"/>
-                  <stop offset="1" stopColor="#0ea5e9"/>
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
           <span className="logo-text">SmartBooking</span>
         </div>
 

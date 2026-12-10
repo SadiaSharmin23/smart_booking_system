@@ -58,37 +58,7 @@ cd smart_booking_system
 npm install
 ```
 
-### 3. Environment Configuration
-
-Create a `.env` file inside `smart_booking_system/`:
-
-```env
-# Server & Database
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret_key
-
-# Default Admin (Optional - defaults shown)
-ADMIN_EMAIL=admin@smartbooking.com
-ADMIN_PASSWORD=booking123
-
-# Email Notifications (Optional)
-SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=your_smtp_user
-SMTP_PASS=your_smtp_password
-SMTP_FROM=no-reply@smartbooking.com
-
-# Payments & SMS (Optional)
-STRIPE_SECRET_KEY=your_stripe_secret_key
-SSLCOMMERZ_STORE_ID=your_sslcommerz_store_id
-TWILIO_ACCOUNT_SID=your_twilio_sid
-TWILIO_AUTH_TOKEN=your_twilio_token
-TWILIO_FROM_PHONE=your_twilio_phone
-```
-
-### 4. Running the Application
+### 3. Running the Application
 
 Run the backend and frontend in two separate terminals from `smart_booking_system/`:
 

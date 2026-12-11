@@ -3,8 +3,7 @@ import mongoose from 'mongoose';
 const availabilitySchema = new mongoose.Schema(
   {
     serviceId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Service',
+      type: String,
       required: true,
       index: true,
     },

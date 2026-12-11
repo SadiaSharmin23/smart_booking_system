@@ -105,3 +105,10 @@ npm run dev
 ### Payments
 - `POST /api/payments/create-intent` — Create a payment intent *(Authenticated)*
 - `POST /api/payments/confirm` — Confirm a payment *(Authenticated)*
+
+---
+
+## Technical Documentation
+
+- **Database Schemas (Field-Level, Types & Indexes)**: [docs/SCHEMA.md](docs/SCHEMA.md)
+- **OpenAPI / Swagger Specification**: [docs/openapi.yaml](docs/openapi.yaml)

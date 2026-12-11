@@ -182,7 +182,7 @@ const Topbar = () => {
                 }}
               >
                 <Lock size={16} />
-                <span>Lock Dashboard</span>
+                <span>Logout</span>
               </button>
               <button
                 className="dropdown-item"

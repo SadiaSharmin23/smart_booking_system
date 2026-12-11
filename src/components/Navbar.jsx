@@ -175,13 +175,15 @@ const Navbar = () => {
                     </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-secondary nav-btn-sm"
-                  onClick={() => setCurrentView('my-bookings')}
-                >
-                  My Bookings
-                </button>
+                {authUser.role !== 'admin' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary nav-btn-sm"
+                    onClick={() => setCurrentView('my-bookings')}
+                  >
+                    My Bookings
+                  </button>
+                )}
                 <span className="nav-user-pill">
                   <User size={15} /> {authUser.name}
                 </span>

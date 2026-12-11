@@ -12,6 +12,7 @@ import {
   Ticket,
   LayoutGrid,
   Settings,
+  Bell,
 } from 'lucide-react';
 import AuthModal from './AuthModal';
 
@@ -25,15 +26,20 @@ const SERVICE_CATEGORIES = [
 ];
 
 const Navbar = () => {
-  const { setCurrentView, authUser, logoutUser, setPublicCategoryFilter } = useAdmin();
+  const { setCurrentView, authUser, logoutUser, setPublicCategoryFilter, bookings = [] } = useAdmin();
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isServicesOpen, setIsServicesOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsServicesOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setIsNotifOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -112,6 +118,70 @@ const Navbar = () => {
           <div className="nav-actions">
             {authUser ? (
               <>
+                <div className="nav-notif-wrap" ref={notifRef}>
+                  <button
+                    type="button"
+                    className="nav-notif-btn"
+                    onClick={() => setIsNotifOpen((prev) => !prev)}
+                    title="Booking Notifications"
+                  >
+                    <Bell size={17} />
+                    {bookings.length > 0 && (
+                      <span className="nav-notif-badge">{bookings.length}</span>
+                    )}
+                  </button>
+                  {isNotifOpen && (
+                    <div className="nav-notif-dropdown">
+                      <div className="notif-dropdown-header">
+                        <strong>Booking Updates</strong>
+                        <span>{bookings.length} total</span>
+                      </div>
+                      {bookings.length === 0 ? (
+                        <p className="notif-empty">No booking notifications yet.</p>
+                      ) : (
+                        <div className="notif-list">
+                          {bookings.slice(0, 6).map((b) => {
+                            const status = b.bookingStatus || b.status || 'Pending';
+                            return (
+                              <div
+                                key={b._id || b.id}
+                                className={`notif-item notif-${status.toLowerCase()}`}
+                                onClick={() => {
+                                  setIsNotifOpen(false);
+                                  setCurrentView('my-bookings');
+                                }}
+                              >
+                                <div className="notif-item-top">
+                                  <strong>{b.serviceName || b.serviceTitle || 'Service'}</strong>
+                                  <span className={`notif-status status-${status.toLowerCase()}`}>
+                                    {status === 'Confirmed'
+                                      ? 'Approved'
+                                      : status === 'Cancelled'
+                                      ? 'Rejected'
+                                      : 'Pending'}
+                                  </span>
+                                </div>
+                                <p className="notif-detail">
+                                  {b.bookingDate
+                                    ? new Date(b.bookingDate).toLocaleDateString()
+                                    : ''}{' '}
+                                  {b.timeSlot ? `• ${b.timeSlot}` : ''} • {b.seats || 1} Seat(s)
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary nav-btn-sm"
+                  onClick={() => setCurrentView('my-bookings')}
+                >
+                  My Bookings
+                </button>
                 <span className="nav-user-pill">
                   <User size={15} /> {authUser.name}
                 </span>

@@ -23,7 +23,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export const AdminProvider = ({ children }) => {
   // Services State
-  const [services, setServices] = useState([]);
+  const [services, setServices] = useState(INITIAL_SERVICES);
 
   // Bookings State
   const [bookings, setBookings] = useState([]);
@@ -198,11 +198,29 @@ export const AdminProvider = ({ children }) => {
     ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
   });
 
-  // Fetch initial data from MongoDB when authenticated
+  // Fetch services publicly, and bookings when authenticated
   useEffect(() => {
+    const fetchPublicServices = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/services`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            const normalized = data.map((item) => ({
+              ...item,
+              id: item._id || item.id,
+            }));
+            setServices(normalized);
+          }
+        }
+      } catch {
+        // Keep INITIAL_SERVICES fallback if backend is unreachable
+      }
+    };
+
     if (!authToken) {
-      setServices(INITIAL_SERVICES);
       setBookings([]);
+      fetchPublicServices();
       return;
     }
 
@@ -221,7 +239,11 @@ export const AdminProvider = ({ children }) => {
 
         if (servicesRes.ok) {
           const servicesData = await servicesRes.json();
-          setServices(servicesData.map((s) => ({ ...s, id: s._id })));
+          if (Array.isArray(servicesData) && servicesData.length > 0) {
+            setServices(servicesData.map((s) => ({ ...s, id: s._id })));
+          } else {
+            setServices(INITIAL_SERVICES);
+          }
         }
 
         if (bookingsRes.ok) {
@@ -324,9 +346,20 @@ export const AdminProvider = ({ children }) => {
     addToast(`Service updated successfully!`, 'success');
   };
 
-  const deleteService = (id) => {
-    const target = services.find((s) => s.id === id);
-    setServices((prev) => prev.filter((item) => item.id !== id));
+  const deleteService = async (id) => {
+    const target = services.find((s) => s.id === id || s._id === id);
+    const serviceId = target?._id || id;
+    try {
+      if (authToken && serviceId && !String(serviceId).startsWith('SRV-')) {
+        await fetch(`${API_URL}/api/services/${serviceId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+      }
+    } catch {
+      // Ignore network error and update local state
+    }
+    setServices((prev) => prev.filter((item) => item.id !== id && item._id !== id));
     addToast(`Service "${target?.name || id}" deleted.`, 'info');
   };
 

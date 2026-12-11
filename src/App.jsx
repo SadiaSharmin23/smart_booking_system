@@ -11,6 +11,7 @@ import Feedback from './components/Feedback';
 import CtaBanner from './components/CtaBanner';
 import FaqSection from './components/FaqSection';
 import Contact from './components/Contact';
+import MyBookings from './components/MyBookings';
 import Footer from './components/Footer';
 import AdminLayout from './components/admin/layout/AdminLayout';
 import './App.css';
@@ -27,6 +28,16 @@ function MainAppContent() {
       <div className="app-container">
         <Navbar />
         <Contact />
+        <Footer />
+      </div>
+    );
+  }
+
+  if (currentView === 'my-bookings') {
+    return (
+      <div className="app-container">
+        <Navbar />
+        <MyBookings />
         <Footer />
       </div>
     );

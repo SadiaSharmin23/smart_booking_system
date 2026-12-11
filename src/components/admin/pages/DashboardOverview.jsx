@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useAdmin } from '../../../context/AdminContext';
 import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
+import AnalyticsDashboard from '../AnalyticsDashboard';
+import AvailabilityManager from '../AvailabilityManager';
 import { formatEmail, formatBDT } from '../../../utils/formatters';
 import {
   ConciergeBell,
@@ -239,6 +241,9 @@ const DashboardOverview = () => {
           </div>
         </Modal>
       )}
+
+      <AnalyticsDashboard />
+      <AvailabilityManager />
     </div>
   );
 };

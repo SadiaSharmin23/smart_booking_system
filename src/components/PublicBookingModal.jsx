@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAdmin } from '../context/AdminContext';
+import CustomDatePicker from './CustomDatePicker';
 import { formatBDT } from '../utils/formatters';
 import {
   X,
@@ -73,6 +74,17 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [blackoutDates, setBlackoutDates] = useState([]);
+
+  useEffect(() => {
+    const serviceId = service?._id || service?.id;
+    if (!isOpen || !serviceId) return;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    fetch(`${apiUrl}/api/services/${serviceId}/availability`)
+      .then((res) => (res.ok ? res.json() : { blackoutDates: [] }))
+      .then((data) => setBlackoutDates(data.blackoutDates || []))
+      .catch(() => setBlackoutDates([]));
+  }, [isOpen, service]);
 
   if (!isOpen || !service) return null;
 
@@ -88,7 +100,21 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
     const newErrors = {};
     if (!customerName.trim()) newErrors.customerName = 'Name is required';
     if (!customerEmail.trim()) newErrors.customerEmail = 'Email is required';
-    if (!bookingDate) newErrors.bookingDate = 'Date is required';
+    if (!bookingDate) {
+      newErrors.bookingDate = 'Date is required';
+    } else if (blackoutDates.length > 0) {
+      const target = new Date(bookingDate);
+      const blocked = blackoutDates.find((b) => {
+        const start = new Date(b.startDate);
+        const end = new Date(b.endDate);
+        return target >= start && target <= end;
+      });
+      if (blocked) {
+        const msg = `This date is unavailable (${blocked.reason || 'Blocked by Admin'}).`;
+        newErrors.bookingDate = msg;
+        newErrors.global = msg;
+      }
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -320,6 +346,25 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
 
               {paymentChannel === 'Card' ? (
                 <div className="payment-card-box">
+                  <div className="virtual-card-preview">
+                    <div className="vcard-top">
+                      <span className="vcard-chip" />
+                      <span className="vcard-brand">{detectCardBrand(cardNumber)}</span>
+                    </div>
+                    <div className="vcard-number">
+                      {cardNumber || '•••• •••• •••• ••••'}
+                    </div>
+                    <div className="vcard-bottom">
+                      <div>
+                        <span className="vcard-lbl">Cardholder</span>
+                        <span className="vcard-val">{cardHolderName || 'YOUR NAME'}</span>
+                      </div>
+                      <div>
+                        <span className="vcard-lbl">Expires</span>
+                        <span className="vcard-val">{cardExpiry || 'MM/YY'}</span>
+                      </div>
+                    </div>
+                  </div>
                   <div className="form-group">
                     <label className="form-label required">Cardholder Name</label>
                     <input
@@ -558,15 +603,17 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
               <div className="form-grid-3">
                 <div className="form-group">
                   <label className="form-label required">Reservation Date</label>
-                  <div className="input-with-icon">
-                    <Calendar size={18} className="field-icon" />
-                    <input
-                      type="date"
-                      value={bookingDate}
-                      onChange={(e) => setBookingDate(e.target.value)}
-                      className="form-control"
-                    />
-                  </div>
+                  <CustomDatePicker
+                    value={bookingDate}
+                    onChange={(val) => {
+                      setBookingDate(val);
+                      if (errors.bookingDate || errors.global) {
+                        setErrors((prev) => ({ ...prev, bookingDate: '', global: '' }));
+                      }
+                    }}
+                    blackoutDates={blackoutDates}
+                    hasError={!!errors.bookingDate}
+                  />
                 </div>
 
                 <div className="form-group">

@@ -7,8 +7,10 @@ import bcrypt from 'bcryptjs';
 import Service from './models/Service.js';
 import Booking from './models/Booking.js';
 import User from './models/User.js';
+import Availability from './models/Availability.js';
 import authRouter from './routes/auth.js';
 import paymentsRouter from './routes/payments.js';
+import availabilityRouter from './routes/availability.js';
 import { authenticate, requireAdmin } from './middleware/auth.js';
 import { notifyBookingEvent } from './services/notificationService.js';
 
@@ -69,6 +71,7 @@ app.get('/', (req, res) => {
 // Auth & Payment routes
 app.use('/api/auth', authRouter);
 app.use('/api/payments', paymentsRouter);
+app.use('/api/services', availabilityRouter);
 
 // API Routes (all six endpoints protected by JWT authentication & authorization)
 app.post('/api/services', authenticate, requireAdmin, async (req, res) => {
@@ -81,7 +84,7 @@ app.post('/api/services', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
-app.get('/api/services', authenticate, async (req, res) => {
+app.get('/api/services', async (req, res) => {
   try {
     const services = await Service.find().sort({ createdAt: -1 });
     res.json(services);
@@ -90,8 +93,37 @@ app.get('/api/services', authenticate, async (req, res) => {
   }
 });
 
+app.delete('/api/services/:id', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const deleted = await Service.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Service not found' });
+    }
+    res.json({ message: 'Service deleted successfully', id: req.params.id });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/bookings', authenticate, async (req, res) => {
   try {
+    const { serviceId, bookingDate } = req.body;
+    if (serviceId && bookingDate) {
+      const targetDate = new Date(bookingDate);
+      if (!Number.isNaN(targetDate.getTime())) {
+        const blocked = await Availability.findOne({
+          serviceId,
+          startDate: { $lte: targetDate },
+          endDate: { $gte: targetDate },
+        });
+        if (blocked) {
+          return res.status(409).json({
+            error: `This date is unavailable (${blocked.reason || 'Blocked by Admin'}).`,
+          });
+        }
+      }
+    }
+
     const newBooking = new Booking({
       ...req.body,
       userId: req.user.id,

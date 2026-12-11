@@ -112,3 +112,4 @@ npm run dev
 
 - **Database Schemas (Field-Level, Types & Indexes)**: [docs/SCHEMA.md](docs/SCHEMA.md)
 - **OpenAPI / Swagger Specification**: [docs/openapi.yaml](docs/openapi.yaml)
+- **API Integration Testing (Jest + Supertest Results)**: [docs/TESTING.md](docs/TESTING.md)

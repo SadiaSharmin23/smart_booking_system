@@ -20,6 +20,8 @@ const serviceSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  contactPhone: { type: String, default: '' },
+  contactEmail: { type: String, default: '' },
   duration: {
     type: String,
   },

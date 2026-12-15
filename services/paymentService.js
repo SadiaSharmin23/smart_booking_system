@@ -1,236 +1,187 @@
 import crypto from 'node:crypto';
-import { sendSmsNotification } from './notificationService.js';
 
-const pendingWalletIntents = new Map();
+const getClientUrl = () => (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
 
-const generateTransactionId = (channel) => {
-  const prefixMap = {
-    bKash: 'BKASH',
-    Nagad: 'NAGAD',
-    SSLCommerz: 'SSL',
-    Card: 'STRP',
-    Stripe: 'STRP',
-  };
-  const prefix = prefixMap[channel] || 'PAY';
-  const rand = crypto.randomBytes(4).toString('hex').toUpperCase();
-  return `${prefix}-${Date.now()}-${rand}`;
+export const getPaymentMode = () => {
+  const configuredMode = String(process.env.PAYMENT_MODE || '').toLowerCase();
+  if (configuredMode === 'demo' || configuredMode === 'live') return configuredMode;
+  return process.env.NODE_ENV === 'production' ? 'live' : 'demo';
 };
 
-const isValidLuhn = (digits) => {
-  let sum = 0;
-  let shouldDouble = false;
-  for (let i = digits.length - 1; i >= 0; i -= 1) {
-    let digit = Number(digits[i]);
-    if (shouldDouble) {
-      digit *= 2;
-      if (digit > 9) digit -= 9;
-    }
-    sum += digit;
-    shouldDouble = !shouldDouble;
+const assertRealPaymentsAllowed = (providerMode) => {
+  if (providerMode === 'live' && process.env.ALLOW_REAL_PAYMENTS !== 'true') {
+    throw new Error('Real payments are locked. Set ALLOW_REAL_PAYMENTS=true only after you are ready to accept real charges.');
   }
-  return sum % 10 === 0;
 };
 
-const validateCardDetails = (cardDetails = {}) => {
-  const rawNumber = String(cardDetails.number || '').replace(/\s+/g, '');
-  if (!/^\d{13,19}$/.test(rawNumber) || !isValidLuhn(rawNumber)) {
-    throw new Error('Please enter a valid card number');
+const parseResponse = async (response, fallbackMessage) => {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error?.message || data.failedreason || data.message || fallbackMessage);
   }
-
-  const expiry = String(cardDetails.expiry || '').trim();
-  const match = /^(\d{2})\/(\d{2})$/.exec(expiry);
-  if (!match) {
-    throw new Error('Expiry must be in MM/YY format');
-  }
-  const month = Number(match[1]);
-  const year = 2000 + Number(match[2]);
-  if (month < 1 || month > 12) {
-    throw new Error('Invalid expiry month');
-  }
-  const now = new Date();
-  const expDate = new Date(year, month, 0, 23, 59, 59);
-  if (expDate < now) {
-    throw new Error('Card has expired');
-  }
-
-  const cvc = String(cardDetails.cvc || '').trim();
-  if (!/^\d{3,4}$/.test(cvc)) {
-    throw new Error('CVC must be 3 or 4 digits');
-  }
-
-  if (!String(cardDetails.holderName || '').trim()) {
-    throw new Error('Cardholder name is required');
-  }
-
-  return `•••• ${rawNumber.slice(-4)}`;
+  return data;
 };
 
-const validateBdPhone = (phone) => {
-  const cleaned = String(phone || '').replace(/[\s-]/g, '');
-  if (!/^01[3-9]\d{8}$/.test(cleaned)) {
-    throw new Error('Enter a valid 11-digit BD mobile number (e.g. 017XXXXXXXX)');
-  }
-  return cleaned;
-};
+const createStripeCheckout = async ({ booking, user, currency }) => {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) throw new Error('Stripe is not configured. Add STRIPE_SECRET_KEY to the server environment.');
+  if (!/^sk_(test|live)_/.test(secretKey)) throw new Error('Stripe secret key is invalid. Use a Stripe test key (sk_test_...) for your presentation.');
+  const stripeMode = secretKey.startsWith('sk_live_') ? 'live' : 'test';
+  assertRealPaymentsAllowed(stripeMode);
 
-/**
- * Initiates an online payment for Card (Stripe), bKash, or Nagad (SSLCommerz).
- */
-export const initiatePayment = async ({
-  amount,
-  currency = 'BDT',
-  gateway = 'Stripe',
-  channel,
-  customerName,
-  customerEmail,
-  serviceName,
-  cardDetails,
-  walletNumber,
-}) => {
-  const numericAmount = Number(amount);
-  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-    throw new Error('Payment amount must be greater than 0');
-  }
+  const sessionParams = new URLSearchParams({
+    mode: 'payment',
+    success_url: `${getClientUrl()}/?payment=success&session_id={CHECKOUT_SESSION_ID}&booking_id=${booking.id}`,
+    cancel_url: `${getClientUrl()}/?payment=cancelled&booking_id=${booking.id}`,
+    customer_email: booking.customerEmail || user.email,
+    'line_items[0][price_data][currency]': currency.toLowerCase(),
+    'line_items[0][price_data][unit_amount]': String(Math.round(Number(booking.totalPrice) * 100)),
+    'line_items[0][price_data][product_data][name]': booking.serviceName,
+    'line_items[0][quantity]': '1',
+    'metadata[bookingId]': booking.id,
+    'metadata[userId]': user.id,
+  });
 
-  const resolvedChannel = channel || (gateway === 'SSLCommerz' ? 'bKash' : 'Card');
-  const resolvedGateway = resolvedChannel === 'bKash' || resolvedChannel === 'Nagad' ? 'SSLCommerz' : 'Stripe';
-  const transactionId = generateTransactionId(resolvedChannel);
-
-  // Mobile Wallet flow (bKash / Nagad via SSLCommerz)
-  if (resolvedChannel === 'bKash' || resolvedChannel === 'Nagad') {
-    const cleanedPhone = validateBdPhone(walletNumber);
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    const maskedPhone = `${cleanedPhone.slice(0, 3)}••••${cleanedPhone.slice(-3)}`;
-
-    pendingWalletIntents.set(transactionId, {
-      otp,
-      channel: resolvedChannel,
-      gateway: resolvedGateway,
-      maskedPhone,
-      amount: numericAmount,
-      expiresAt: Date.now() + 5 * 60 * 1000,
-    });
-
-    await sendSmsNotification({
-      to: `+88${cleanedPhone}`,
-      message: `${resolvedChannel} SmartBooking OTP: ${otp} for ${numericAmount} ${currency}.`,
-    }).catch(() => {});
-
-    return {
-      mode: process.env.SSLCOMMERZ_STORE_ID ? 'live' : 'sandbox',
-      gateway: resolvedGateway,
-      channel: resolvedChannel,
-      transactionId,
-      maskedAccount: maskedPhone,
-      amount: numericAmount,
-      currency,
-      status: 'requires_otp',
-      // Returned in sandbox/dev so user can test OTP flow without real SMS gateway
-      demoOtp: process.env.TWILIO_ACCOUNT_SID ? undefined : otp,
-    };
-  }
-
-  // Card flow (Stripe)
-  let maskedCard = '•••• 4242';
-  if (cardDetails) {
-    maskedCard = validateCardDetails(cardDetails);
-  }
-
-  if (process.env.STRIPE_SECRET_KEY) {
-    const body = new URLSearchParams({
-      amount: String(Math.round(numericAmount * 100)),
-      currency: currency.toLowerCase(),
-      description: `SmartBooking: ${serviceName || 'Service'}`,
-      receipt_email: customerEmail || '',
-    });
-
-    const response = await fetch('https://api.stripe.com/v1/payment_intents', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body,
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || 'Stripe payment initiation failed');
-    }
-
-    return {
-      mode: 'live',
-      gateway: 'Stripe',
-      channel: 'Card',
-      transactionId: data.id,
-      clientSecret: data.client_secret,
-      maskedAccount: maskedCard,
-      amount: numericAmount,
-      currency,
-      status: data.status,
-    };
-  }
+  const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: sessionParams,
+  });
+  const session = await parseResponse(response, 'Stripe checkout could not be started.');
+  if (!session.id || !session.url) throw new Error('Stripe did not return a checkout URL.');
 
   return {
-    mode: 'sandbox',
     gateway: 'Stripe',
     channel: 'Card',
-    transactionId,
-    clientSecret: `sandbox_secret_${transactionId}`,
-    maskedAccount: maskedCard,
-    amount: numericAmount,
+    transactionId: session.id,
+    redirectUrl: session.url,
+    amount: Number(booking.totalPrice),
     currency,
-    status: 'requires_confirmation',
+    mode: stripeMode,
   };
 };
 
-/**
- * Confirms a Card payment or verifies OTP + PIN for bKash/Nagad.
- */
-export const confirmPayment = async ({
-  transactionId,
-  gateway = 'Stripe',
-  channel,
-  otp,
-  pin,
-  maskedAccount,
-}) => {
-  if (!transactionId) {
-    throw new Error('transactionId is required');
+const createSslCommerzCheckout = async ({ booking, user, currency, channel }) => {
+  const storeId = process.env.SSLCOMMERZ_STORE_ID;
+  const storePassword = process.env.SSLCOMMERZ_STORE_PASSWD;
+  if (!storeId || !storePassword) {
+    throw new Error('SSLCommerz is not configured. Add SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWD to the server environment.');
+  }
+  if (/replace_me|your_store|placeholder/i.test(`${storeId} ${storePassword}`)) {
+    throw new Error('SSLCommerz sandbox credentials are still placeholders. Add the Store ID and password from your sandbox account.');
+  }
+  if (currency.toUpperCase() !== 'BDT') throw new Error('SSLCommerz checkout requires BDT currency.');
+
+  const transactionId = `SB-${Date.now()}-${crypto.randomBytes(5).toString('hex')}`;
+  const sandbox = process.env.SSLCOMMERZ_SANDBOX !== 'false';
+  assertRealPaymentsAllowed(sandbox ? 'sandbox' : 'live');
+  if (!process.env.API_PUBLIC_URL || !/^https:\/\//i.test(process.env.API_PUBLIC_URL)) {
+    throw new Error('SSLCommerz needs a public HTTPS API_PUBLIC_URL so its payment callback can reach your app. Use an HTTPS tunnel for local presentation.');
+  }
+  const baseUrl = sandbox ? 'https://sandbox.sslcommerz.com' : 'https://securepay.sslcommerz.com';
+  const callbackBase = `${process.env.API_PUBLIC_URL || 'http://localhost:5000'}/api/payments/sslcommerz`;
+  const params = new URLSearchParams({
+    store_id: storeId,
+    store_passwd: storePassword,
+    total_amount: Number(booking.totalPrice).toFixed(2),
+    currency: 'BDT',
+    tran_id: transactionId,
+    success_url: `${callbackBase}/success`,
+    fail_url: `${callbackBase}/fail`,
+    cancel_url: `${callbackBase}/cancel`,
+    ipn_url: `${callbackBase}/ipn`,
+    shipping_method: 'NO',
+    product_name: booking.serviceName,
+    product_category: 'Booking',
+    product_profile: 'general',
+    cus_name: booking.customerName || user.name || 'Customer',
+    cus_email: booking.customerEmail || user.email,
+    cus_add1: 'N/A',
+    cus_city: booking.customerCity || 'Dhaka',
+    cus_postcode: '1000',
+    cus_country: 'Bangladesh',
+    cus_phone: booking.customerPhone || '01700000000',
+    num_of_item: '1',
+    value_a: booking.id,
+    value_b: user.id,
+  });
+  const response = await fetch(`${baseUrl}/gwprocess/v4/api.php`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params,
+  });
+  const result = await parseResponse(response, 'SSLCommerz checkout could not be started.');
+  if (result.status !== 'SUCCESS' || !result.GatewayPageURL) {
+    throw new Error(result.failedreason || 'SSLCommerz did not return a checkout URL.');
   }
 
-  const walletIntent = pendingWalletIntents.get(transactionId);
-  if (walletIntent) {
-    if (Date.now() > walletIntent.expiresAt) {
-      pendingWalletIntents.delete(transactionId);
-      throw new Error('OTP expired. Please request a new OTP.');
-    }
-    if (String(otp || '').trim() !== walletIntent.otp) {
-      throw new Error('Invalid OTP code. Please check and try again.');
-    }
-    if (!/^\d{4,5}$/.test(String(pin || '').trim())) {
-      throw new Error(`Enter your ${walletIntent.channel} 4 or 5-digit PIN`);
-    }
-
-    pendingWalletIntents.delete(transactionId);
-    return {
-      verified: true,
-      gateway: walletIntent.gateway,
-      channel: walletIntent.channel,
-      maskedAccount: walletIntent.maskedPhone,
-      transactionId,
-      paymentStatus: 'Paid',
-      paidAt: new Date().toISOString(),
-    };
-  }
-
-  const resolvedChannel = channel || (gateway === 'SSLCommerz' ? 'SSLCommerz' : 'Card');
   return {
-    verified: true,
-    gateway: gateway === 'SSLCommerz' ? 'SSLCommerz' : 'Stripe',
-    channel: resolvedChannel,
-    maskedAccount: maskedAccount || '•••• 4242',
+    gateway: 'SSLCommerz',
+    channel: channel || 'SSLCommerz',
     transactionId,
-    paymentStatus: 'Paid',
-    paidAt: new Date().toISOString(),
+    redirectUrl: result.GatewayPageURL,
+    amount: Number(booking.totalPrice),
+    currency,
+    mode: sandbox ? 'sandbox' : 'live',
   };
+};
+
+export const initiatePayment = async ({ booking, user, currency = 'BDT', gateway = 'Stripe', channel }) => {
+  if (!booking?.id || !user?.id) throw new Error('A valid booking and authenticated user are required.');
+  const amount = Number(booking.totalPrice);
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Booking amount must be greater than 0.');
+
+  if (channel === 'bKash' || channel === 'Nagad' || gateway === 'SSLCommerz') {
+    return createSslCommerzCheckout({ booking, user, currency, channel });
+  }
+  return createStripeCheckout({ booking, user, currency });
+};
+
+export const verifyStripeCheckout = async ({ sessionId, userId }) => {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) throw new Error('Stripe is not configured.');
+  if (!sessionId || !sessionId.startsWith('cs_')) throw new Error('Invalid Stripe checkout session.');
+
+  const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+    headers: { Authorization: `Bearer ${secretKey}` },
+  });
+  const session = await parseResponse(response, 'Unable to verify Stripe checkout.');
+  if (session.payment_status !== 'paid' || session.status !== 'complete') {
+    throw new Error('Stripe has not marked this checkout as paid.');
+  }
+  if (session.metadata?.userId !== userId || !session.metadata?.bookingId) {
+    throw new Error('This Stripe checkout does not belong to the signed-in user.');
+  }
+
+  return {
+    bookingId: session.metadata.bookingId,
+    transactionId: session.id,
+    providerTransactionId: session.payment_intent,
+    paymentMethod: 'Stripe',
+    paymentStatus: 'Paid',
+    paidAt: new Date((session.created || Math.floor(Date.now() / 1000)) * 1000),
+    amount: Number(session.amount_total) / 100,
+    currency: String(session.currency || '').toUpperCase(),
+  };
+};
+
+export const validateSslCommerzTransaction = async (validationId) => {
+  const storeId = process.env.SSLCOMMERZ_STORE_ID;
+  const storePassword = process.env.SSLCOMMERZ_STORE_PASSWD;
+  if (!storeId || !storePassword) throw new Error('SSLCommerz is not configured.');
+  if (!validationId) throw new Error('SSLCommerz validation ID is missing.');
+
+  const sandbox = process.env.SSLCOMMERZ_SANDBOX !== 'false';
+  const baseUrl = sandbox ? 'https://sandbox.sslcommerz.com' : 'https://securepay.sslcommerz.com';
+  const params = new URLSearchParams({
+    val_id: validationId,
+    store_id: storeId,
+    store_passwd: storePassword,
+    format: 'json',
+  });
+  const response = await fetch(`${baseUrl}/validator/api/validationserverAPI.php?${params}`);
+  return parseResponse(response, 'SSLCommerz transaction validation failed.');
 };

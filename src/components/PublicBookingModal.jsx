@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAdmin } from '../context/AdminContext';
 import CustomDatePicker from './CustomDatePicker';
 import { formatBDT } from '../utils/formatters';
 import {
   X,
-  Calendar,
   Clock,
   User,
   Mail,
@@ -14,37 +13,28 @@ import {
   CheckCircle2,
   MapPin,
   CreditCard,
-  Smartphone,
   ArrowLeft,
   Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import './PublicBookingModal.css';
 
-const formatCardNumber = (value) =>
-  value
-    .replace(/\D/g, '')
-    .slice(0, 16)
-    .replace(/(.{4})/g, '$1 ')
-    .trim();
-
-const formatExpiry = (value) => {
+const formatCardNumber = (value) => value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim();
+const formatCardExpiry = (value) => {
   const digits = value.replace(/\D/g, '').slice(0, 4);
-  if (digits.length >= 3) {
-    return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  }
-  return digits;
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
 };
-
-const detectCardBrand = (number) => {
-  const digits = number.replace(/\s+/g, '');
-  if (/^4/.test(digits)) return 'VISA';
-  if (/^(5[1-5]|2[2-7])/.test(digits)) return 'MC';
-  if (/^3[47]/.test(digits)) return 'AMEX';
-  return 'CARD';
+const isFutureExpiry = (value) => {
+  if (!/^\d{2}\/\d{2}$/.test(value)) return false;
+  const [month, year] = value.split('/').map(Number);
+  if (month < 1 || month > 12) return false;
+  const expiry = new Date(2000 + year, month, 1);
+  const now = new Date();
+  return expiry > new Date(now.getFullYear(), now.getMonth(), 1);
 };
 
 const PublicBookingModal = ({ service, isOpen, onClose }) => {
-  const { addBooking, initiateOnlinePayment, confirmOnlinePayment, authToken, authUser } = useAdmin();
+  const { addBooking, initiateOnlinePayment, confirmDemoPayment, deleteBooking, authToken, authUser } = useAdmin();
 
   const [step, setStep] = useState('details'); // 'details' | 'payment'
   const [customerName, setCustomerName] = useState(authUser?.name || '');
@@ -60,21 +50,32 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
 
   // Payment state
   const [paymentChannel, setPaymentChannel] = useState('Card'); // 'Card' | 'bKash' | 'Nagad'
-  const [cardHolderName, setCardHolderName] = useState(authUser?.name || '');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvc, setCardCvc] = useState('');
-
-  // bKash / Nagad wallet state
-  const [walletNumber, setWalletNumber] = useState('');
-  const [walletIntent, setWalletIntent] = useState(null);
-  const [walletOtp, setWalletOtp] = useState('');
-  const [walletPin, setWalletPin] = useState('');
-
-  const [confirmedBooking, setConfirmedBooking] = useState(null);
+  const [paymentMode, setPaymentMode] = useState('demo');
+  const [paymentResult, setPaymentResult] = useState(null);
+  const [hostedCheckout, setHostedCheckout] = useState(null);
+  const [walletAccountNumber, setWalletAccountNumber] = useState('');
+  const [walletPhoneMasked, setWalletPhoneMasked] = useState('');
+  const [walletStep, setWalletStep] = useState('mobile');
+  const [mockOtp, setMockOtp] = useState('');
+  const [mockWalletPin, setMockWalletPin] = useState('');
+  const [cardholderName, setCardholderName] = useState(authUser?.name || '');
+  const [demoCardNumber, setDemoCardNumber] = useState('');
+  const [demoCardExpiry, setDemoCardExpiry] = useState('');
+  const [demoCardCvc, setDemoCardCvc] = useState('');
+  const [cardChallenge, setCardChallenge] = useState(false);
+  const [cardChallengeCode, setCardChallengeCode] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [blackoutDates, setBlackoutDates] = useState([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    fetch(`${apiUrl}/api/payments/config`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data?.mode) setPaymentMode(data.mode); })
+      .catch(() => setPaymentMode('demo'));
+  }, [isOpen]);
 
   useEffect(() => {
     const serviceId = service?._id || service?.id;
@@ -89,6 +90,8 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
   if (!isOpen || !service) return null;
 
   const totalPrice = Number(service.price || 0) * Number(seats || 1);
+  const bookingIdValue = paymentResult?._id || paymentResult?.id || '';
+  const bookingReference = bookingIdValue ? `SB-${String(bookingIdValue).slice(-8).toUpperCase()}` : '—';
 
   const handleContinueToPayment = (e) => {
     e.preventDefault();
@@ -100,6 +103,9 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
     const newErrors = {};
     if (!customerName.trim()) newErrors.customerName = 'Name is required';
     if (!customerEmail.trim()) newErrors.customerEmail = 'Email is required';
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    const localPhone = phoneDigits.startsWith('880') ? `0${phoneDigits.slice(3)}` : phoneDigits;
+    if (!/^01[3-9]\d{8}$/.test(localPhone)) newErrors.customerPhone = 'Enter a valid Bangladesh mobile number for booking updates.';
     if (!bookingDate) {
       newErrors.bookingDate = 'Date is required';
     } else if (blackoutDates.length > 0) {
@@ -121,38 +127,14 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
       return;
     }
 
-    if (!cardHolderName) setCardHolderName(customerName.trim());
     setErrors({});
     setStep('payment');
   };
 
   const switchPaymentChannel = (channel) => {
+    if (hostedCheckout) return;
     setPaymentChannel(channel);
-    setWalletIntent(null);
-    setWalletOtp('');
-    setWalletPin('');
     setErrors({});
-  };
-
-  const handleSendWalletOtp = async () => {
-    setErrors({});
-    setIsSubmitting(true);
-    try {
-      const intent = await initiateOnlinePayment({
-        amount: totalPrice,
-        gateway: 'SSLCommerz',
-        channel: paymentChannel,
-        customerName: customerName.trim(),
-        customerEmail: customerEmail.trim(),
-        serviceName: service.name || service.title,
-        walletNumber,
-      });
-      setWalletIntent(intent);
-    } catch (err) {
-      setErrors({ global: err.message });
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   const handlePayAndConfirm = async (e) => {
@@ -160,139 +142,323 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
     setErrors({});
     setIsSubmitting(true);
 
+    let bookingId;
+    let checkoutSessionId;
     try {
-      let confirmation;
-
-      if (paymentChannel === 'Card') {
-        const intent = await initiateOnlinePayment({
-          amount: totalPrice,
-          gateway: 'Stripe',
-          channel: 'Card',
-          customerName: customerName.trim(),
-          customerEmail: customerEmail.trim(),
-          serviceName: service.name || service.title,
-          cardDetails: {
-            holderName: cardHolderName,
-            number: cardNumber,
-            expiry: cardExpiry,
-            cvc: cardCvc,
-          },
-        });
-
-        confirmation = await confirmOnlinePayment({
-          transactionId: intent.transactionId,
-          gateway: intent.gateway,
-          channel: 'Card',
-          maskedAccount: intent.maskedAccount,
-        });
-      } else {
-        if (!walletIntent) {
-          throw new Error(`Please enter your ${paymentChannel} number and click Send OTP first.`);
-        }
-        confirmation = await confirmOnlinePayment({
-          transactionId: walletIntent.transactionId,
-          gateway: 'SSLCommerz',
-          channel: paymentChannel,
-          otp: walletOtp,
-          pin: walletPin,
-          maskedAccount: walletIntent.maskedAccount,
-        });
-      }
-
-      const bookingData = {
+      const created = await addBooking({
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
-        customerPhone: customerPhone.trim() || walletNumber || '+880 1700-000000',
+        customerPhone: customerPhone.trim(),
         serviceId: String(service.id || service._id || service.name || 'service'),
         serviceName: service.name || service.title,
         bookingDate,
         bookingTime,
         seats: Number(seats),
         totalPrice,
-        paymentMethod: confirmation.channel || paymentChannel,
-        paymentAccountMasked: confirmation.maskedAccount,
-        paymentStatus: confirmation.paymentStatus,
-        transactionId: confirmation.transactionId,
-        paidAt: confirmation.paidAt,
+        paymentMethod: paymentChannel === 'Card' ? 'Stripe' : 'SSLCommerz',
+        paymentStatus: 'Pending',
         bookingStatus: 'Pending',
-      };
+      });
+      if (!created) throw new Error('The booking could not be created. Please try again.');
+      bookingId = created._id || created.id;
 
-      const created = await addBooking(bookingData);
-      setConfirmedBooking(created);
+      const checkout = await initiateOnlinePayment({
+        bookingId,
+        gateway: paymentChannel === 'Card' ? 'Stripe' : 'SSLCommerz',
+        channel: paymentChannel,
+      });
+      checkoutSessionId = checkout.transactionId;
+      if (checkout.mode === 'demo') {
+        setWalletAccountNumber(customerPhone);
+        setWalletPhoneMasked('');
+        setWalletStep('mobile');
+        setMockOtp('');
+        setMockWalletPin('');
+        setCardholderName(customerName);
+        setDemoCardNumber('');
+        setDemoCardExpiry('');
+        setDemoCardCvc('');
+        setCardChallenge(false);
+        setCardChallengeCode('');
+        setHostedCheckout({ sessionId: checkout.transactionId, bookingId });
+      } else {
+        if (!checkout.redirectUrl) throw new Error('Payment provider did not return a checkout URL.');
+        window.location.assign(checkout.redirectUrl);
+      }
     } catch (err) {
+      if (checkoutSessionId) {
+        const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+        await fetch(`${apiUrl}/api/payments/cancel-demo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ sessionId: checkoutSessionId }),
+        }).catch(() => {});
+      }
+      if (bookingId) await deleteBooking(bookingId);
       setErrors({ global: err.message || 'Payment failed. Please try again.' });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const completeHostedDemoPayment = async () => {
+    if (!hostedCheckout) return;
+    if (paymentChannel === 'Card') {
+      const cardDigits = demoCardNumber.replace(/\D/g, '');
+      if (!cardholderName.trim() || !['4242424242424242', '4000000000003220'].includes(cardDigits) || !isFutureExpiry(demoCardExpiry) || !/^\d{3}$/.test(demoCardCvc)) {
+        setErrors({ global: 'Use a valid test card number, future expiry date, and 3-digit test CVC.' });
+        return;
+      }
+      if (cardDigits === '4000000000003220' && !cardChallenge) {
+        setCardChallenge(true);
+        setErrors({});
+        return;
+      }
+      if (cardChallenge && cardChallengeCode !== '123456') {
+        setErrors({ global: 'For this 3-D Secure test card, enter the test verification code 123456.' });
+        return;
+      }
+    }
+    if (paymentChannel !== 'Card') {
+      const digits = walletAccountNumber.replace(/\D/g, '');
+      const localNumber = digits.startsWith('880') ? `0${digits.slice(3)}` : digits;
+      if (!/^01[3-9]\d{8}$/.test(localNumber)) {
+        setErrors({ global: `Enter a valid Bangladesh ${paymentChannel} account number.` });
+        return;
+      }
+      if (walletStep !== 'pin') {
+        setErrors({ global: 'Complete the mobile verification steps first.' });
+        return;
+      }
+      const pinLength = paymentChannel === 'bKash' ? 5 : 4;
+      if (!new RegExp(`^\\d{${pinLength}}$`).test(mockWalletPin)) {
+        setErrors({ global: `Enter the ${pinLength}-digit ${paymentChannel} sandbox PIN.` });
+        return;
+      }
+    }
+    setIsSubmitting(true);
+    setErrors({});
+    try {
+      const paidBooking = await confirmDemoPayment(hostedCheckout.sessionId);
+      setDemoCardNumber('');
+      setDemoCardExpiry('');
+      setDemoCardCvc('');
+      setMockOtp('');
+      setMockWalletPin('');
+      setCardChallengeCode('');
+      setPaymentResult(paidBooking);
+      setHostedCheckout(null);
+    } catch (err) {
+      setErrors({ global: err.message || 'Payment could not be completed.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const requestMockOtp = async () => {
+    const digits = walletAccountNumber.replace(/\D/g, '');
+    const localNumber = digits.startsWith('880') ? `0${digits.slice(3)}` : digits;
+    if (!/^01[3-9]\d{8}$/.test(localNumber)) {
+      setErrors({ global: `Enter a valid Bangladesh ${paymentChannel} account number first.` });
+      return;
+    }
+    setErrors({});
+    setMockOtp('');
+    setMockWalletPin('');
+    setIsSubmitting(true);
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const response = await fetch(`${apiUrl}/api/payments/wallet/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ sessionId: hostedCheckout.sessionId, phone: localNumber }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not send verification code.');
+      setWalletPhoneMasked(data.phone || localNumber);
+      setWalletStep('otp');
+    } catch (error) {
+      setErrors({ global: error.message || 'Could not send verification code.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const verifyMockOtp = async () => {
+    if (!/^\d{6}$/.test(mockOtp)) {
+      setErrors({ global: 'Enter the 6-digit code from the payment server terminal.' });
+      return;
+    }
+    setErrors({});
+    setIsSubmitting(true);
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const response = await fetch(`${apiUrl}/api/payments/wallet/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ sessionId: hostedCheckout.sessionId, code: mockOtp }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Verification code could not be confirmed.');
+      setWalletStep('pin');
+    } catch (error) {
+      setErrors({ global: error.message || 'Verification code could not be confirmed.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const cancelHostedDemoPayment = async () => {
+    if (!hostedCheckout) return;
+    setIsSubmitting(true);
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    await fetch(`${apiUrl}/api/payments/cancel-demo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ sessionId: hostedCheckout.sessionId }),
+    }).catch(() => {});
+    await deleteBooking(hostedCheckout.bookingId);
+    setHostedCheckout(null);
+    setDemoCardNumber('');
+    setDemoCardExpiry('');
+    setDemoCardCvc('');
+    setMockOtp('');
+    setMockWalletPin('');
+    setCardChallengeCode('');
+    setCardChallenge(false);
+    setWalletStep('mobile');
+    setIsSubmitting(false);
+  };
+
   const handleCloseModal = () => {
-    setConfirmedBooking(null);
+    if (hostedCheckout) {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      fetch(`${apiUrl}/api/payments/cancel-demo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ sessionId: hostedCheckout.sessionId }),
+      }).catch(() => {});
+      deleteBooking(hostedCheckout.bookingId);
+    }
     setStep('details');
+    setPaymentResult(null);
     setCustomerName(authUser?.name || '');
     setCustomerEmail(authUser?.email || '');
     setCustomerPhone('');
     setSeats(1);
-    setCardNumber('');
-    setCardExpiry('');
-    setCardCvc('');
-    setWalletNumber('');
-    setWalletIntent(null);
-    setWalletOtp('');
-    setWalletPin('');
+    setHostedCheckout(null);
+    setWalletAccountNumber('');
+    setWalletPhoneMasked('');
+    setWalletStep('mobile');
+    setMockOtp('');
+    setMockWalletPin('');
+    setCardholderName(authUser?.name || '');
+    setDemoCardNumber('');
+    setDemoCardExpiry('');
+    setDemoCardCvc('');
+    setCardChallenge(false);
+    setCardChallengeCode('');
     setErrors({});
     onClose();
   };
 
   return createPortal(
-    <div className="public-modal-overlay" onClick={handleCloseModal}>
+    <div className={`public-modal-overlay ${hostedCheckout ? 'mock-gateway-overlay' : ''}`} onClick={handleCloseModal}>
       <div className="public-modal-content" onClick={(e) => e.stopPropagation()}>
-        <button className="public-modal-close" onClick={handleCloseModal} aria-label="Close modal">
-          <X size={20} />
-        </button>
+        {!hostedCheckout && <button className="public-modal-close" onClick={handleCloseModal} aria-label="Close modal"><X size={20} /></button>}
 
-        {confirmedBooking ? (
-          <div className="booking-success-view">
-            <div className="success-icon-badge">
-              <CheckCircle2 size={42} />
+        {hostedCheckout ? (
+          <div className="mock-gateway-checkout">
+            <div className="mock-gateway-topbar">
+              <div className="mock-gateway-brand"><span><ShieldCheck size={21} /></span><div><strong>SSLCOMMERZ</strong><small>Secure payment gateway</small></div></div>
+              <span className="mock-gateway-status"><Lock size={12} /> Sandbox</span>
             </div>
-            <h3>Reservation & Payment Confirmed!</h3>
-            <p className="success-subtext">
-              Thank you, <strong>{customerName}</strong>! Your booking for{' '}
-              <strong>{service.name || service.title}</strong> is confirmed, and an email & SMS
-              notification has been triggered.
-            </p>
-
-            <div className="summary-box">
-              <div className="summary-row">
-                <span>Service:</span>
-                <strong>{service.name || service.title}</strong>
+            <div className="mock-gateway-banner">
+              <span>ORDER PAYMENT</span>
+              <h2>{formatBDT(totalPrice)}</h2>
+              <p>{service.name || service.title} <i /> {bookingDate} · {bookingTime}</p>
+            </div>
+            <div className="mock-gateway-content">
+              <div className="mock-gateway-section-title"><div><strong>{paymentChannel === 'Card' ? cardChallenge ? 'Bank verification' : 'Card details' : walletStep === 'mobile' ? 'Enter wallet number' : walletStep === 'otp' ? 'Verify your number' : 'Authorize payment'}</strong><span>{paymentChannel === 'Card' ? cardChallenge ? '3-D Secure authentication' : 'Enter test card details to continue' : `Step ${walletStep === 'mobile' ? 1 : walletStep === 'otp' ? 2 : 3} of 3`}</span></div><span className="mock-gateway-step">{paymentChannel === 'Card' ? cardChallenge ? '2 / 2' : '1 / 2' : `${walletStep === 'mobile' ? 1 : walletStep === 'otp' ? 2 : 3} / 3`}</span></div>
+              <div className="mock-gateway-selected-method">
+                {paymentChannel === 'Card' ? <CreditCard size={20} /> : <img src={`/payment-brands/${paymentChannel === 'bKash' ? 'bkash' : 'nagad'}.svg`} alt="" />}
+                <div><strong>{paymentChannel === 'Card' ? 'Card payment' : `${paymentChannel} mobile banking`}</strong><span>{paymentChannel === 'Card' ? 'Credit or debit card' : 'Pay from your mobile wallet'}</span></div>
+                <CheckCircle2 size={18} className="mock-gateway-check" />
               </div>
-              <div className="summary-row">
-                <span>Date & Time:</span>
-                <strong>
-                  {bookingDate} at {bookingTime}
-                </strong>
-              </div>
-              <div className="summary-row">
-                <span>Paid Via ({confirmedBooking.paymentMethod || paymentChannel}):</span>
-                <strong>{confirmedBooking.paymentAccountMasked || confirmedBooking.paymentStatus}</strong>
-              </div>
-              {confirmedBooking.transactionId && (
-                <div className="summary-row">
-                  <span>Transaction ID:</span>
-                  <strong>{confirmedBooking.transactionId}</strong>
+              {paymentChannel === 'Card' ? (
+                <div className="mock-gateway-input-area">
+                  {cardChallenge ? (
+                    <div className="mock-card-challenge">
+                      <span className="mock-card-challenge-icon"><ShieldCheck size={21} /></span>
+                      <strong>Verify this payment with your bank</strong>
+                      <p>A one-time test code is required for this 3-D Secure card.</p>
+                      <label htmlFor="mock-card-challenge-code">Verification code</label>
+                      <input id="mock-card-challenge-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={cardChallengeCode} onChange={(event) => setCardChallengeCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit test code" />
+                      <small>Test code: 123456</small>
+                      <button type="button" className="mock-wallet-send" onClick={() => { setCardChallenge(false); setCardChallengeCode(''); setErrors({}); }}>Back to card details</button>
+                    </div>
+                  ) : <>
+                    <label htmlFor="gateway-cardholder">Name on card</label>
+                    <input id="gateway-cardholder" autoComplete="off" value={cardholderName} onChange={(event) => setCardholderName(event.target.value)} placeholder="Cardholder name" />
+                    <label htmlFor="gateway-card-number">Card number</label>
+                    <div className="mock-gateway-phone-input"><CreditCard size={17} /><input id="gateway-card-number" inputMode="numeric" autoComplete="off" value={demoCardNumber} onChange={(event) => { setDemoCardNumber(formatCardNumber(event.target.value)); setCardChallenge(false); setCardChallengeCode(''); }} placeholder="1234  5678  9012  3456" /></div>
+                    <div className="mock-card-expiry-cvc">
+                      <div><label htmlFor="gateway-card-expiry">Expiry date</label><input id="gateway-card-expiry" inputMode="numeric" autoComplete="off" value={demoCardExpiry} onChange={(event) => setDemoCardExpiry(formatCardExpiry(event.target.value))} placeholder="MM/YY" /></div>
+                      <div><label htmlFor="gateway-card-cvc">Security code</label><input id="gateway-card-cvc" type="password" inputMode="numeric" autoComplete="off" maxLength={3} value={demoCardCvc} onChange={(event) => setDemoCardCvc(event.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="CVC" /></div>
+                    </div>
+                    <small>Successful test card: 4242 4242 4242 4242 · 3-D Secure test: 4000 0000 0000 3220</small>
+                  </>}
+                </div>
+              ) : (
+                <div className="mock-gateway-input-area">
+                  {walletStep === 'mobile' && <>
+                    <label htmlFor="gateway-wallet-number">{paymentChannel} account mobile number</label>
+                    <div className="mock-gateway-phone-input"><Phone size={17} /><input id="gateway-wallet-number" type="tel" inputMode="tel" autoComplete="tel" value={walletAccountNumber} onChange={(event) => { setWalletAccountNumber(event.target.value.replace(/[^\d+\s-]/g, '').slice(0, 18)); setWalletStep('mobile'); setMockOtp(''); setMockWalletPin(''); }} placeholder="01XXXXXXXXX" /></div>
+                    <button type="button" className="mock-wallet-send" onClick={requestMockOtp} disabled={isSubmitting}>{isSubmitting ? 'Sending code…' : 'Send verification code'}</button>
+                  </>}
+                  {walletStep === 'otp' && <>
+                    <div className="mock-wallet-code-hint"><CheckCircle2 size={15} /><span>Code sent to <strong>{walletPhoneMasked}</strong>. Check the payment server terminal.</span></div>
+                    <label htmlFor="mock-wallet-otp">Verification code</label>
+                    <input id="mock-wallet-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mockOtp} onChange={(event) => setMockOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter 6-digit code" />
+                    <div className="mock-wallet-inline-actions"><button type="button" className="mock-wallet-send" onClick={() => { setWalletStep('mobile'); setErrors({}); }}>Change number</button><button type="button" className="mock-wallet-send" onClick={requestMockOtp} disabled={isSubmitting}>Resend code</button><button type="button" className="mock-wallet-verify" onClick={verifyMockOtp} disabled={isSubmitting}>{isSubmitting ? 'Verifying…' : 'Verify code'}</button></div>
+                  </>}
+                  {walletStep === 'pin' && <>
+                    <div className="mock-wallet-code-hint"><CheckCircle2 size={15} /><span>Mobile number verified · {walletPhoneMasked}</span></div>
+                    <label htmlFor="mock-wallet-pin">{paymentChannel} wallet PIN</label>
+                    <input id="mock-wallet-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={paymentChannel === 'bKash' ? 5 : 4} value={mockWalletPin} onChange={(event) => setMockWalletPin(event.target.value.replace(/\D/g, '').slice(0, paymentChannel === 'bKash' ? 5 : 4))} placeholder={`Enter ${paymentChannel === 'bKash' ? 5 : 4}-digit test PIN`} />
+                    <small>Enter any {paymentChannel === 'bKash' ? '5' : '4'} digits for this local demo. This PIN is not sent to the server or saved.</small>
+                  </>}
                 </div>
               )}
-              <div className="summary-row highlight">
-                <span>Total Paid:</span>
-                <strong>{formatBDT(totalPrice)}</strong>
+              <div className="mock-gateway-safe-note"><Lock size={15} /><span>{paymentChannel === 'Card' ? 'Test card data and 3-D Secure code stay in this browser; only the mock payment session is sent to the demo API.' : 'Sandbox simulation. The verification code is checked by your local demo server; wallet PIN stays in this browser only.'}</span></div>
+              {errors.global && <div className="error-msg global-error">{errors.global}</div>}
+              <div className="mock-gateway-actions">
+                <button type="button" className="mock-gateway-cancel" onClick={cancelHostedDemoPayment} disabled={isSubmitting}>Cancel</button>
+                <button type="button" className="mock-gateway-pay" onClick={completeHostedDemoPayment} disabled={isSubmitting || (paymentChannel !== 'Card' && walletStep !== 'pin')}>{isSubmitting ? 'Processing payment…' : paymentChannel === 'Card' ? `${cardChallenge ? 'Verify & pay' : 'Pay'} ${formatBDT(totalPrice)}` : `Pay with ${paymentChannel} · ${formatBDT(totalPrice)}`}</button>
               </div>
+              <div className="mock-gateway-disclosure">Sandbox checkout · no real charge</div>
             </div>
-
-            <button className="btn btn-primary btn-full" onClick={handleCloseModal}>
-              Done & Return to Website
-            </button>
+          </div>
+        ) : paymentResult ? (
+          <div className="payment-success-view">
+            <span className="payment-success-icon"><CheckCircle2 size={34} /></span>
+            <p className="payment-success-eyebrow">PAYMENT RECEIPT</p>
+            <h2>Payment successful</h2>
+            <p className="payment-success-copy">Your reservation request has been sent. We’ll update you when it is confirmed.</p>
+            <div className="payment-success-summary">
+              <div><span>Booking reference</span><strong>{bookingReference}</strong></div>
+              <div className="payment-receipt-booking-id"><span>Booking ID</span><strong>{bookingIdValue || 'Not available'}</strong></div>
+              <div><span>Service</span><strong>{paymentResult.serviceName}</strong></div>
+              <div><span>Booked by</span><strong>{paymentResult.customerName || authUser?.name || customerName}</strong></div>
+              <div><span>Email</span><strong>{paymentResult.customerEmail || authUser?.email || customerEmail}</strong></div>
+              <div><span>Contact number</span><strong>{paymentResult.customerPhone || customerPhone || '—'}</strong></div>
+              <div><span>Date &amp; time</span><strong>{paymentResult.bookingDate} · {paymentResult.bookingTime}</strong></div>
+              <div><span>Guests / seats</span><strong>{paymentResult.seats || seats}</strong></div>
+              <div><span>Payment method</span><strong>{paymentChannel}</strong></div>
+              <div><span>Payment status</span><strong className="payment-success-paid">Paid</strong></div>
+              <div className="payment-success-total"><span>Total paid</span><strong>{formatBDT(paymentResult.totalPrice ?? totalPrice)}</strong></div>
+            </div>
+            <button type="button" className="btn btn-primary btn-full" onClick={handleCloseModal}>Done</button>
           </div>
         ) : step === 'payment' ? (
           <div className="booking-form-view">
@@ -307,11 +473,11 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
             </div>
 
             <div className="modal-service-header">
-              <div className="service-badge-pill">Secure Checkout</div>
-              <h2>Pay {formatBDT(totalPrice)}</h2>
-              <p className="service-loc font-medium">
-                {service.name || service.title} • {seats} Seat(s) • {bookingDate} ({bookingTime})
-              </p>
+              <div className="service-badge-pill">BOOKING SUMMARY</div>
+              <div className="payment-review-heading">
+                <div><h2>Choose how to pay</h2><p className="service-loc font-medium">{service.name || service.title} · {bookingDate} at {bookingTime}</p></div>
+                <div className="payment-review-total"><span>Total due</span><strong>{formatBDT(totalPrice)}</strong></div>
+              </div>
             </div>
 
             <form onSubmit={handlePayAndConfirm} className="public-booking-form">
@@ -322,6 +488,7 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
                   type="button"
                   className={`payment-tab-btn ${paymentChannel === 'Card' ? 'active-card' : ''}`}
                   onClick={() => switchPaymentChannel('Card')}
+                  disabled={Boolean(hostedCheckout)}
                 >
                   <CreditCard size={18} />
                   <span>Card (Stripe)</span>
@@ -330,177 +497,36 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
                   type="button"
                   className={`payment-tab-btn ${paymentChannel === 'bKash' ? 'active-bkash' : ''}`}
                   onClick={() => switchPaymentChannel('bKash')}
+                  disabled={Boolean(hostedCheckout) && paymentChannel !== 'bKash'}
                 >
-                  <Smartphone size={18} />
+                  <img className="payment-brand-logo" src="/payment-brands/bkash.svg" alt="" />
                   <span>bKash</span>
                 </button>
                 <button
                   type="button"
                   className={`payment-tab-btn ${paymentChannel === 'Nagad' ? 'active-nagad' : ''}`}
                   onClick={() => switchPaymentChannel('Nagad')}
+                  disabled={Boolean(hostedCheckout) && paymentChannel !== 'Nagad'}
                 >
-                  <Smartphone size={18} />
+                  <img className="payment-brand-logo" src="/payment-brands/nagad.svg" alt="" />
                   <span>Nagad</span>
                 </button>
               </div>
 
-              {paymentChannel === 'Card' ? (
-                <div className="payment-card-box">
-                  <div className="virtual-card-preview">
-                    <div className="vcard-top">
-                      <span className="vcard-chip" />
-                      <span className="vcard-brand">{detectCardBrand(cardNumber)}</span>
-                    </div>
-                    <div className="vcard-number">
-                      {cardNumber || '•••• •••• •••• ••••'}
-                    </div>
-                    <div className="vcard-bottom">
-                      <div>
-                        <span className="vcard-lbl">Cardholder</span>
-                        <span className="vcard-val">{cardHolderName || 'YOUR NAME'}</span>
-                      </div>
-                      <div>
-                        <span className="vcard-lbl">Expires</span>
-                        <span className="vcard-val">{cardExpiry || 'MM/YY'}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label required">Cardholder Name</label>
-                    <input
-                      type="text"
-                      placeholder="Name on card"
-                      value={cardHolderName}
-                      onChange={(e) => setCardHolderName(e.target.value)}
-                      className="form-control"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label required">Card Number</label>
-                    <div className="input-with-icon">
-                      <CreditCard size={18} className="field-icon" />
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="4242 4242 4242 4242"
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
-                        className="form-control"
-                        style={{ paddingRight: '4.2rem' }}
-                      />
-                      <span className="card-brand-badge">{detectCardBrand(cardNumber)}</span>
-                    </div>
-                  </div>
-
-                  <div className="form-grid-2">
-                    <div className="form-group">
-                      <label className="form-label required">Expiry (MM/YY)</label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="12/28"
-                        value={cardExpiry}
-                        onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
-                        className="form-control"
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label required">CVC</label>
-                      <div className="input-with-icon">
-                        <Lock size={16} className="field-icon" />
-                        <input
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={4}
-                          placeholder="123"
-                          value={cardCvc}
-                          onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                          className="form-control"
-                        />
-                      </div>
-                    </div>
-                  </div>
+              <div className="payment-route-card">
+                <div className="payment-route-heading">
+                  <span className={`payment-route-icon route-${paymentChannel.toLowerCase()}`}>
+                    {paymentChannel === 'Card' ? <CreditCard size={19} /> : <img src={`/payment-brands/${paymentChannel === 'bKash' ? 'bkash' : 'nagad'}.svg`} alt="" />}
+                  </span>
+                  <div><strong>{paymentChannel === 'Card' ? 'Card checkout' : `${paymentChannel} wallet checkout`}</strong><span>{paymentMode === 'demo' ? 'Secure checkout flow' : `Continue securely with ${paymentChannel === 'Card' ? 'Stripe' : 'SSLCommerz'}`}</span></div>
+                  <Lock size={16} className="payment-route-lock" />
                 </div>
-              ) : (
-                <div className="payment-card-box">
-                  <div className={`wallet-banner ${paymentChannel === 'bKash' ? 'bkash' : 'nagad'}`}>
-                    <span>{paymentChannel} Merchant Checkout</span>
-                    <strong>{formatBDT(totalPrice)}</strong>
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label required">{paymentChannel} Account Number</label>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <div className="input-with-icon" style={{ flex: 1 }}>
-                        <Smartphone size={18} className="field-icon" />
-                        <input
-                          type="tel"
-                          placeholder="017XXXXXXXX"
-                          value={walletNumber}
-                          onChange={(e) =>
-                            setWalletNumber(e.target.value.replace(/\D/g, '').slice(0, 11))
-                          }
-                          disabled={Boolean(walletIntent)}
-                          className="form-control"
-                        />
-                      </div>
-                      {!walletIntent && (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={handleSendWalletOtp}
-                          disabled={isSubmitting}
-                        >
-                          {isSubmitting ? 'Sending...' : 'Send OTP'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {walletIntent && (
-                    <>
-                      {walletIntent.demoOtp && (
-                        <div className="otp-hint-box">
-                          Sandbox SMS OTP sent to <strong>{walletIntent.maskedAccount}</strong>:{' '}
-                          <strong>{walletIntent.demoOtp}</strong>
-                        </div>
-                      )}
-
-                      <div className="form-grid-2">
-                        <div className="form-group">
-                          <label className="form-label required">6-Digit OTP</label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            placeholder="Enter OTP"
-                            value={walletOtp}
-                            onChange={(e) =>
-                              setWalletOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
-                            }
-                            className="form-control"
-                          />
-                        </div>
-                        <div className="form-group">
-                          <label className="form-label required">{paymentChannel} PIN</label>
-                          <input
-                            type="password"
-                            inputMode="numeric"
-                            maxLength={5}
-                            placeholder="4–5 digit PIN"
-                            value={walletPin}
-                            onChange={(e) =>
-                              setWalletPin(e.target.value.replace(/\D/g, '').slice(0, 5))
-                            }
-                            className="form-control"
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
+                <div className="payment-route-steps">
+                  {(paymentChannel === 'Card' ? ['Payment details', 'Secure authorization', 'Booking confirmation'] : ['Wallet number', 'Verification code', 'Wallet PIN']).map((label, index) => (
+                    <div className="payment-route-step" key={label}><span>{index + 1}</span><small>{label}</small></div>
+                  ))}
                 </div>
-              )}
+              </div>
 
               <div className="modal-price-footer">
                 <button
@@ -514,13 +540,13 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
                 <button
                   type="submit"
                   className="btn btn-primary submit-booking-btn"
-                  disabled={isSubmitting || (paymentChannel !== 'Card' && !walletIntent)}
+                  disabled={isSubmitting}
                 >
                   {isSubmitting
                     ? 'Processing...'
                     : paymentChannel === 'Card'
-                      ? `Pay ${formatBDT(totalPrice)}`
-                      : `Verify & Pay ${formatBDT(totalPrice)}`}
+                      ? `Continue${paymentMode === 'live' ? ' to Stripe' : ''} · ${formatBDT(totalPrice)}`
+                      : `Continue to ${paymentChannel} · ${formatBDT(totalPrice)}`}
                 </button>
               </div>
             </form>
@@ -542,7 +568,7 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
               <h2>Reserve {service.name || service.title}</h2>
               <p className="service-loc font-medium">
                 <MapPin size={14} style={{ marginRight: '4px', verticalAlign: 'middle' }} />
-                {service.location} • {formatBDT(service.price)} {service.unit || ''}
+                {service.location} · {formatBDT(service.price)} {service.unit || ''}
               </p>
             </div>
 
@@ -586,17 +612,21 @@ const PublicBookingModal = ({ service, isOpen, onClose }) => {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Phone Number</label>
+                  <label className="form-label required">Phone Number</label>
                   <div className="input-with-icon">
                     <Phone size={18} className="field-icon" />
                     <input
                       type="text"
-                      placeholder="+880 1700-000000"
+                      placeholder="017XXXXXXXX"
                       value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="form-control"
+                      onChange={(e) => {
+                        setCustomerPhone(e.target.value);
+                        if (errors.customerPhone) setErrors((prev) => ({ ...prev, customerPhone: '' }));
+                      }}
+                      className={`form-control ${errors.customerPhone ? 'is-invalid' : ''}`}
                     />
                   </div>
+                  {errors.customerPhone && <span className="error-msg">{errors.customerPhone}</span>}
                 </div>
               </div>
 

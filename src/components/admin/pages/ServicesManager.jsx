@@ -73,6 +73,8 @@ const INITIAL_FORM_STATE = {
   price: '',
   availableSeats: '',
   location: '',
+  contactPhone: '',
+  contactEmail: '',
   duration: '2 Hours',
   imageUrl: '',
   shortDescription: '',
@@ -121,6 +123,9 @@ const ServicesManager = () => {
       return matchesSearch && matchesCategory && matchesStatus;
     });
   }, [services, searchTerm, selectedCategory, selectedStatus]);
+
+  const activeServiceCount = services.filter((service) => service.status === 'Active').length;
+  const featuredServiceCount = services.filter((service) => service.isFeatured).length;
 
   // Paginated Slice
   const totalPages = Math.ceil(filteredServices.length / itemsPerPage) || 1;
@@ -178,6 +183,8 @@ const ServicesManager = () => {
       price: srv.price || '',
       availableSeats: srv.availableSeats || '',
       location: srv.location || '',
+      contactPhone: srv.contactPhone || '',
+      contactEmail: srv.contactEmail || '',
       duration: srv.duration || '2 Hours',
       imageUrl: srv.imageUrl || '',
       shortDescription: srv.shortDescription || srv.fullDescription || '',
@@ -203,6 +210,8 @@ const ServicesManager = () => {
       price: Number(formData.price),
       availableSeats: Number(formData.availableSeats),
       location: formData.location.trim(),
+      contactPhone: formData.contactPhone.trim(),
+      contactEmail: formData.contactEmail.trim(),
       duration: formData.duration.trim() || '2 Hours',
       imageUrl:
         formData.imageUrl.trim() ||
@@ -214,8 +223,8 @@ const ServicesManager = () => {
     };
 
     if (viewMode === 'edit' && editingServiceId) {
-      updateService(editingServiceId, processedData);
-      setViewMode('list');
+      const updated = await updateService(editingServiceId, processedData);
+      if (updated !== false) setViewMode('list');
     } else {
       const added = await addService(processedData);
       if (added) {
@@ -397,6 +406,17 @@ const ServicesManager = () => {
               </div>
             </div>
 
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label className="form-label">Service contact phone</label>
+                <input type="tel" name="contactPhone" value={formData.contactPhone} onChange={handleInputChange} placeholder="e.g. 017XXXXXXXX" className="form-control" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Service contact email</label>
+                <input type="email" name="contactEmail" value={formData.contactEmail} onChange={handleInputChange} placeholder="contact@example.com" className="form-control" />
+              </div>
+            </div>
+
             {/* Row 4: Description */}
             <div className="form-group">
               <label className="form-label required">Service Description</label>
@@ -447,6 +467,12 @@ const ServicesManager = () => {
 
       {/* SERVICES LIST VIEW */}
       {viewMode === 'list' && (
+        <>
+        <div className="services-summary-grid">
+          <div className="services-summary-card"><span>Catalog size</span><strong>{services.length}</strong><small>All listed experiences</small></div>
+          <div className="services-summary-card summary-active"><span>Active services</span><strong>{activeServiceCount}</strong><small>Visible to customers</small></div>
+          <div className="services-summary-card summary-featured"><span>Featured</span><strong>{featuredServiceCount}</strong><small>Highlighted on the storefront</small></div>
+        </div>
         <div className="admin-card-container">
           {/* Filters Bar */}
           <div className="table-filter-bar">
@@ -595,6 +621,7 @@ const ServicesManager = () => {
             }}
           />
         </div>
+        </>
       )}
 
       {/* SERVICE DETAIL MODAL */}

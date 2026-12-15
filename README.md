@@ -58,6 +58,8 @@ cd smart_booking_system
 npm install
 ```
 
+Copy `.env.example` to `.env` and set `MONGODB_URI`, a strong `JWT_SECRET`, and the admin credentials. `PAYMENT_MODE=demo` runs the local demonstration checkout. To present the actual hosted provider checkout without real charges, set `PAYMENT_MODE=live`, use a Stripe test key (`sk_test_...`) or SSLCommerz sandbox Store ID/password, and keep `SSLCOMMERZ_SANDBOX=true` and `ALLOW_REAL_PAYMENTS=false`. Stripe test checkout can return to localhost. SSLCommerz needs `API_PUBLIC_URL` set to a public HTTPS address (use an HTTPS tunnel for a local backend) so the gateway can call back and the server can verify the transaction. The server blocks Stripe live keys and SSLCommerz live mode unless `ALLOW_REAL_PAYMENTS=true` is explicitly enabled. Keep gateway secrets on the server and never commit `.env`. See [Payment presentation setup](docs/PAYMENT_PRESENTATION.md) for the exact walkthrough.
+
 ### 3. Running the Application
 
 Run the backend and frontend in two separate terminals from `smart_booking_system/`:

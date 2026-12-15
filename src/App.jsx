@@ -18,7 +18,6 @@ import './App.css';
 
 function MainAppContent() {
   const { currentView } = useAdmin();
-
   if (currentView === 'admin') {
     return <AdminLayout />;
   }

@@ -10,8 +10,7 @@ const Footer = () => {
         <div className="footer-top">
           <div className="footer-brand">
             <div className="brand-logo">
-              <div className="logo-icon bg-primary"></div>
-              <span className="logo-text">SmartBook</span>
+              <span className="footer-logo-text">SmartBooking</span>
             </div>
             <p className="brand-desc">
               The ultimate platform to discover, book, and experience seamlessly. We bring all your favorite services into one unified, smart ecosystem.
@@ -81,7 +80,7 @@ const Footer = () => {
         </div>
 
         <div className="footer-bottom">
-          <p>&copy; {new Date().getFullYear()} SmartBook. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} SmartBooking. All rights reserved.</p>
           <div className="bottom-links">
             <a href="#">English (US)</a>
             <a href="#">Support</a>

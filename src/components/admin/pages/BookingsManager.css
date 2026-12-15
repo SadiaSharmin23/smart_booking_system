@@ -132,3 +132,11 @@
   background: #ef4444;
   color: #ffffff;
 }
+.refund-admin-panel { margin-top: 1rem; padding: 1rem; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.refund-admin-panel > strong { color: #1e293b; font-size: .9rem; }
+.refund-admin-panel p { margin: .35rem 0 .75rem; color: #64748b; font-size: .78rem; }
+.refund-admin-controls { display: grid; grid-template-columns: minmax(130px, .65fr) minmax(180px, 1fr) auto; gap: .5rem; }
+.refund-admin-controls select, .refund-admin-controls input { min-height: 38px; padding: 0 .65rem; border: 1px solid #dbe2ea; border-radius: 8px; background: #fff; color: #334155; font: inherit; font-size: .76rem; }
+.refund-admin-controls button { border: 0; border-radius: 8px; padding: 0 .8rem; background: #4f46e5; color: #fff; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
+.refund-admin-panel > small { display: block; margin-top: .55rem; color: #64748b; font-size: .7rem; }
+@media(max-width: 700px) { .refund-admin-controls { grid-template-columns: 1fr; } .refund-admin-controls button { min-height: 38px; } }

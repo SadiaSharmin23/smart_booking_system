@@ -11,7 +11,8 @@ import {
   Clock,
   MessageSquareQuote,
   ArrowRight,
-  Eye
+  Eye,
+  Sparkles
 } from 'lucide-react';
 import './DashboardOverview.css';
 
@@ -24,6 +25,15 @@ const DashboardOverview = () => {
   const totalBookings = bookings.length;
   const pendingBookings = bookings.filter((b) => b.bookingStatus === 'Pending').length;
   const confirmedBookings = bookings.filter((b) => b.bookingStatus === 'Confirmed').length;
+  const approvedBookings = bookings.filter((b) => b.bookingStatus === 'Approved').length;
+  const completedBookings = bookings.filter((b) => b.bookingStatus === 'Completed').length;
+  const closedBookings = bookings.filter((b) => ['Cancelled', 'Rejected'].includes(b.bookingStatus)).length;
+  const bookingInsights = [
+    { label: 'Confirmed', count: confirmedBookings + approvedBookings, color: '#10b981' },
+    { label: 'Pending', count: pendingBookings, color: '#f59e0b' },
+    { label: 'Completed', count: completedBookings, color: '#6366f1' },
+    { label: 'Cancelled / rejected', count: closedBookings, color: '#94a3b8' },
+  ];
   const totalFeedback = feedback.length;
 
   const statsCards = [
@@ -61,6 +71,17 @@ const DashboardOverview = () => {
 
   return (
     <div className="dashboard-overview-page">
+      <section className="dashboard-welcome">
+        <div>
+          <span className="dashboard-eyebrow"><Sparkles size={14} /> SMARTBOOKING OVERVIEW</span>
+          <h1>Your business, at a glance.</h1>
+          <p>Track reservations, service performance, and what needs your attention today.</p>
+        </div>
+        <button className="dashboard-primary-action" onClick={() => setActiveTab('bookings')}>
+          Manage bookings <ArrowRight size={16} />
+        </button>
+      </section>
+
       {/* Stat Cards Row (Only 4 Cards) */}
       <div className="stats-cards-grid">
         {statsCards.map((card, idx) => {
@@ -69,7 +90,12 @@ const DashboardOverview = () => {
             <div
               key={idx}
               className={`stat-card card-theme-${card.color}`}
+              role="button"
+              tabIndex={0}
               onClick={() => setActiveTab(card.targetTab)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') setActiveTab(card.targetTab);
+              }}
             >
               <div className="stat-card-header">
                 <span className="stat-title">{card.title}</span>
@@ -141,59 +167,33 @@ const DashboardOverview = () => {
           </div>
         </div>
 
-        {/* Compact Single Overview Chart */}
-        <div className="overview-card-box compact-chart-box">
+        {/* Booking status insights */}
+        <div className="overview-card-box booking-insights-box">
           <div className="box-header">
             <div>
-              <h3>Booking Overview</h3>
-              <p className="box-subtitle">Status breakdown summary</p>
+              <h3>Booking Insights</h3>
+              <p className="box-subtitle">A snapshot of reservation health</p>
             </div>
+            <span className="insights-total"><strong>{totalBookings}</strong><small>Total</small></span>
           </div>
 
-          <div className="mini-chart-content">
-            <div className="mini-progress-list">
-              <div className="mini-bar-row">
-                <div className="bar-info font-semibold">
-                  <span>Confirmed</span>
-                  <span>{confirmedBookings}</span>
-                </div>
-                <div className="progress-bg">
-                  <div
-                    className="progress-fill fill-confirmed"
-                    style={{
-                      width: `${(confirmedBookings / (totalBookings || 1)) * 100}%`
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="mini-bar-row">
-                <div className="bar-info font-semibold">
-                  <span>Pending</span>
-                  <span>{pendingBookings}</span>
-                </div>
-                <div className="progress-bg">
-                  <div
-                    className="progress-fill fill-pending"
-                    style={{
-                      width: `${(pendingBookings / (totalBookings || 1)) * 100}%`
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="chart-legend-box">
-              <div className="chart-legend-item">
-                <span className="dot dot-confirmed"></span>
-                <span>Confirmed ({confirmedBookings})</span>
-              </div>
-              <div className="chart-legend-item">
-                <span className="dot dot-pending"></span>
-                <span>Pending ({pendingBookings})</span>
-              </div>
-            </div>
+          <div className="insights-stack" aria-label="Booking status proportions">
+            {bookingInsights.map((item) => (
+              <span key={item.label} style={{ width: `${totalBookings ? (item.count / totalBookings) * 100 : 0}%`, backgroundColor: item.color }} title={`${item.label}: ${item.count}`} />
+            ))}
           </div>
+          <div className="insights-breakdown">
+            {bookingInsights.map((item) => (
+              <div className="insight-row" key={item.label}>
+                <span className="insight-label"><i style={{ backgroundColor: item.color }} />{item.label}</span>
+                <strong>{item.count}</strong>
+                <small>{totalBookings ? Math.round((item.count / totalBookings) * 100) : 0}%</small>
+              </div>
+            ))}
+          </div>
+          <button className="insights-footer" onClick={() => setActiveTab('bookings')}>
+            Review all reservations <ArrowRight size={14} />
+          </button>
         </div>
       </div>
 

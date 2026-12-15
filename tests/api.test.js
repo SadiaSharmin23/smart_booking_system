@@ -3,12 +3,14 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 process.env.NODE_ENV = 'test';
+process.env.PAYMENT_MODE = 'demo';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret';
 
 const { default: app } = await import('../server.js');
 const { default: Service } = await import('../models/Service.js');
 const { default: Booking } = await import('../models/Booking.js');
 const { default: Availability } = await import('../models/Availability.js');
+const { default: PaymentSession } = await import('../models/PaymentSession.js');
 
 const userToken = jwt.sign(
   { id: '507f1f77bcf86cd799439011', email: 'user@example.com', role: 'user' },
@@ -30,6 +32,104 @@ describe('Smart Booking System API Integration Tests', () => {
     jest.restoreAllMocks();
   });
 
+  describe('Hosted demo checkout', () => {
+    it('creates an owner-scoped checkout session', async () => {
+      const booking = {
+        _id: '507f1f77bcf86cd799439020',
+        paymentStatus: 'Pending',
+        totalPrice: 998,
+        save: jest.fn().mockResolvedValue(true),
+      };
+      jest.spyOn(Booking, 'findOne').mockResolvedValue(booking);
+      jest.spyOn(PaymentSession, 'updateMany').mockResolvedValue({ modifiedCount: 0 });
+      jest.spyOn(PaymentSession, 'create').mockImplementation(async (session) => session);
+
+      const res = await request(app)
+        .post('/api/payments/create-intent')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ bookingId: booking._id, gateway: 'Stripe', channel: 'Card' });
+
+      expect(res.statusCode).toBe(201);
+      expect(res.body.mode).toBe('demo');
+      expect(res.body.transactionId).toMatch(/^demo_/);
+      expect(PaymentSession.create).toHaveBeenCalledWith(expect.objectContaining({
+        bookingId: booking._id,
+        userId: '507f1f77bcf86cd799439011',
+        amount: 998,
+        gateway: 'Stripe',
+        channel: 'Card',
+      }));
+      expect(booking.paymentMethod).toBe('Sandbox');
+    });
+
+    it('marks only the signed-in owner’s demo booking as sandbox-paid', async () => {
+      const session = {
+        sessionId: 'demo_test_session',
+        bookingId: '507f1f77bcf86cd799439021',
+        userId: '507f1f77bcf86cd799439011',
+        gateway: 'SSLCommerz',
+        channel: 'bKash',
+        status: 'Pending',
+        otpVerifiedAt: new Date(),
+        amount: 998,
+        expiresAt: new Date(Date.now() + 60_000),
+        save: jest.fn().mockResolvedValue(true),
+      };
+      const booking = {
+        _id: session.bookingId,
+        transactionId: session.sessionId,
+        totalPrice: 998,
+        paymentStatus: 'Pending',
+      };
+      jest.spyOn(PaymentSession, 'findOne').mockResolvedValue(session);
+      jest.spyOn(Booking, 'findOne').mockResolvedValue(booking);
+      jest.spyOn(Booking, 'findOneAndUpdate').mockResolvedValue({ ...booking, paymentStatus: 'Paid', paymentMethod: 'bKash' });
+
+      const res = await request(app)
+        .post('/api/payments/confirm-demo')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ sessionId: session.sessionId });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.demo).toBe(true);
+      expect(res.body.booking.paymentMethod).toBe('bKash');
+      expect(session.status).toBe('Paid');
+      expect(Booking.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionId: session.sessionId, userId: '507f1f77bcf86cd799439011' }),
+        expect.objectContaining({ paymentMethod: 'bKash', paymentStatus: 'Paid' }),
+        expect.objectContaining({ returnDocument: 'after' })
+      );
+    });
+  });
+
+  describe('GET /api/services/:id/availability', () => {
+    it('returns blackout periods and non-cancelled bookings using booking schema fields', async () => {
+      const blackoutDates = [{ serviceId: 'SRV-104', reason: 'Holiday' }];
+      const activeBookings = [{ bookingDate: '2026-12-20', bookingTime: '06:00 PM', bookingStatus: 'Pending' }];
+      jest.spyOn(Availability, 'find').mockReturnValue({
+        sort: jest.fn().mockResolvedValue(blackoutDates),
+      });
+      jest.spyOn(Booking, 'find').mockReturnValue({
+        select: jest.fn().mockResolvedValue(activeBookings),
+      });
+
+      const res = await request(app).get('/api/services/SRV-104/availability');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.blackoutDates).toEqual(blackoutDates);
+      expect(res.body.activeBookings).toEqual(activeBookings);
+      expect(Booking.find).toHaveBeenCalledWith({
+        serviceId: 'SRV-104',
+        bookingStatus: { $nin: ['Cancelled', 'Rejected'] },
+      });
+    });
+
+    it('rejects an invalid date range', async () => {
+      const res = await request(app).get('/api/services/SRV-104/availability?startDate=bad&endDate=2026-12-22');
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
   // 1. GET /api/services
   describe('GET /api/services', () => {
     it('returns 200 and list of services on success', async () => {
@@ -38,7 +138,9 @@ describe('Smart Booking System API Integration Tests', () => {
         sort: jest.fn().mockResolvedValue(mockServices),
       });
 
-      const res = await request(app).get('/api/services');
+      const res = await request(app)
+        .get('/api/services')
+        .set('Authorization', `Bearer ${userToken}`);
       expect(res.statusCode).toBe(200);
       expect(res.body).toEqual(mockServices);
     });
@@ -48,9 +150,16 @@ describe('Smart Booking System API Integration Tests', () => {
         sort: jest.fn().mockRejectedValue(new Error('DB connection error')),
       });
 
-      const res = await request(app).get('/api/services');
+      const res = await request(app)
+        .get('/api/services')
+        .set('Authorization', `Bearer ${userToken}`);
       expect(res.statusCode).toBe(500);
       expect(res.body.error).toBe('DB connection error');
+    });
+
+    it('returns 401 when unauthenticated', async () => {
+      const res = await request(app).get('/api/services');
+      expect(res.statusCode).toBe(401);
     });
   });
 
@@ -114,6 +223,12 @@ describe('Smart Booking System API Integration Tests', () => {
   // 4. POST /api/bookings
   describe('POST /api/bookings', () => {
     it('returns 201 when authenticated user books an available date', async () => {
+      jest.spyOn(Service, 'findOne').mockResolvedValue({
+        _id: '507f1f77bcf86cd799439013',
+        name: 'Swadesh Restaurant',
+        price: '499',
+        status: 'Active',
+      });
       jest.spyOn(Availability, 'findOne').mockResolvedValue(null);
       const bookingPayload = {
         customerName: 'Tumpa',
@@ -141,6 +256,12 @@ describe('Smart Booking System API Integration Tests', () => {
     });
 
     it('returns 409 when booking date falls in a blackout period', async () => {
+      jest.spyOn(Service, 'findOne').mockResolvedValue({
+        _id: '507f1f77bcf86cd799439013',
+        name: 'Swadesh Restaurant',
+        price: '499',
+        status: 'Active',
+      });
       jest.spyOn(Availability, 'findOne').mockResolvedValue({ reason: 'Holiday' });
 
       const res = await request(app)
@@ -148,7 +269,10 @@ describe('Smart Booking System API Integration Tests', () => {
         .set('Authorization', `Bearer ${userToken}`)
         .send({
           serviceId: 'SRV-104',
+          serviceName: 'Swadesh Restaurant',
           bookingDate: '2026-12-25',
+          bookingTime: '06:00 PM',
+          seats: 1,
         });
 
       expect(res.statusCode).toBe(409);
@@ -165,6 +289,7 @@ describe('Smart Booking System API Integration Tests', () => {
   describe('PUT /api/bookings/:id/status', () => {
     it('returns 200 when admin updates booking status', async () => {
       const updated = { _id: 'b1', bookingStatus: 'Confirmed' };
+      jest.spyOn(Booking, 'findById').mockResolvedValue({ _id: 'b1', bookingStatus: 'Pending', paymentStatus: 'Paid' });
       jest.spyOn(Booking, 'findByIdAndUpdate').mockResolvedValue(updated);
 
       const res = await request(app)
@@ -186,6 +311,7 @@ describe('Smart Booking System API Integration Tests', () => {
     });
 
     it('returns 404 when booking does not exist', async () => {
+      jest.spyOn(Booking, 'findById').mockResolvedValue(null);
       jest.spyOn(Booking, 'findByIdAndUpdate').mockResolvedValue(null);
 
       const res = await request(app)
@@ -235,6 +361,35 @@ describe('Smart Booking System API Integration Tests', () => {
         .set('Authorization', `Bearer ${userToken}`);
 
       expect(res.statusCode).toBe(404);
+    });
+  });
+
+  describe('POST /api/bookings/:id/cancel', () => {
+    it('keeps a paid booking and records that the customer cancelled without refund', async () => {
+      const booking = {
+        _id: '507f1f77bcf86cd799439030',
+        userId: '507f1f77bcf86cd799439011',
+        bookingStatus: 'Approved',
+        paymentStatus: 'Paid',
+      };
+      const cancelled = {
+        ...booking,
+        bookingStatus: 'Cancelled',
+        cancelledBy: 'Customer',
+        refundStatus: 'NotRefunded',
+      };
+      jest.spyOn(Booking, 'findOne').mockResolvedValue(booking);
+      jest.spyOn(Booking, 'findOneAndUpdate').mockResolvedValue(cancelled);
+
+      const res = await request(app)
+        .post(`/api/bookings/${booking._id}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.bookingStatus).toBe('Cancelled');
+      expect(res.body.paymentStatus).toBe('Paid');
+      expect(res.body.cancelledBy).toBe('Customer');
+      expect(res.body.refundStatus).toBe('NotRefunded');
     });
   });
 });

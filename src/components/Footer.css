@@ -26,19 +26,30 @@
   margin-bottom: 1.5rem;
 }
 
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--primary);
-  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.4);
+.footer-logo-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #6258ff, #473bd6);
+  box-shadow: 0 5px 14px rgba(79, 70, 229, 0.34);
+  color: #fff;
+  font-family: var(--font-heading);
+  font-size: .64rem;
+  font-weight: 850;
+  letter-spacing: -.04em;
 }
 
-.logo-text {
+.footer-logo-text {
   font-family: var(--font-heading);
-  font-size: 1.5rem;
+  font-size: 1.32rem;
   font-weight: 800;
-  color: white;
+  line-height: 1;
+  letter-spacing: -.045em;
+  color: #f8fafc;
+  white-space: nowrap;
 }
 
 .brand-desc {

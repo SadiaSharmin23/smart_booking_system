@@ -23,7 +23,7 @@ import {
 import './BookingsManager.css';
 
 const BookingsManager = () => {
-  const { bookings, services, updateBookingStatus, deleteBooking, addToast } =
+  const { bookings, services, updateBookingStatus, updateBookingRefundStatus, deleteBooking, addToast } =
     useAdmin();
 
   // Filters
@@ -40,6 +40,8 @@ const BookingsManager = () => {
   const [viewBooking, setViewBooking] = useState(null);
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // { booking, targetStatus }
   const [deletingBooking, setDeletingBooking] = useState(null);
+  const [refundStatusDraft, setRefundStatusDraft] = useState('NotRefunded');
+  const [refundReferenceDraft, setRefundReferenceDraft] = useState('');
 
   // Filter & Sort Logic
   const filteredBookings = useMemo(() => {
@@ -122,9 +124,17 @@ const BookingsManager = () => {
     <div className="bookings-manager-page">
       <div className="page-section-header">
         <div>
-          <h2>Booking Management</h2>
+          <span className="page-eyebrow">RESERVATIONS</span>
+          <h2>All Bookings</h2>
           <p>Review customer reservations, approve requests, or process status updates</p>
         </div>
+      </div>
+
+      <div className="bookings-summary-grid">
+        <div className="bookings-summary-card"><span>Total reservations</span><strong>{statusCounts.All}</strong><small>Across all services</small></div>
+        <div className="bookings-summary-card summary-pending"><span>Needs review</span><strong>{statusCounts.Pending}</strong><small>Waiting for your response</small></div>
+        <div className="bookings-summary-card summary-confirmed"><span>Confirmed</span><strong>{statusCounts.Confirmed + statusCounts.Approved}</strong><small>Approved and ready</small></div>
+        <div className="bookings-summary-card summary-completed"><span>Completed</span><strong>{statusCounts.Completed}</strong><small>Successfully fulfilled</small></div>
       </div>
 
       <div className="admin-card-container">
@@ -263,16 +273,26 @@ const BookingsManager = () => {
                     <td className="font-bold">{formatBDT(b.totalPrice)}</td>
                     <td>
                       <StatusBadge status={b.paymentStatus} type="payment" />
+                      {b.refundStatus && b.refundStatus !== 'NotApplicable' && (
+                        <small style={{ display: 'block', marginTop: 4, color: '#64748b' }}>Refund: {b.refundStatus.replace(/([A-Z])/g, ' $1').trim()}</small>
+                      )}
                     </td>
                     <td>
                       <StatusBadge status={b.bookingStatus} type="booking" />
+                      {['Cancelled', 'Rejected'].includes(b.bookingStatus) && b.cancelledBy && (
+                        <small style={{ display: 'block', marginTop: 4, color: '#64748b' }}>by {b.cancelledBy.toLowerCase()}{b.cancelledAt ? ` · ${new Date(b.cancelledAt).toLocaleString()}` : ''}</small>
+                      )}
                     </td>
                     <td className="font-mono text-muted">{b.createdAt}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="actions-cell">
                         <button
                           className="action-btn-sm btn-view"
-                          onClick={() => setViewBooking(b)}
+                          onClick={() => {
+                            setViewBooking(b);
+                            setRefundStatusDraft(b.refundStatus && b.refundStatus !== 'NotApplicable' ? b.refundStatus : 'NotRefunded');
+                            setRefundReferenceDraft(b.refundReference || '');
+                          }}
                           title="View Details"
                         >
                           <Eye size={15} />
@@ -407,6 +427,51 @@ const BookingsManager = () => {
                 <StatusBadge status={viewBooking.bookingStatus} type="booking" />
               </span>
             </div>
+            <div className="detail-row">
+              <span className="lbl">Payment Method:</span>
+              <span className="val">{viewBooking.paymentMethod || '—'}</span>
+            </div>
+            {['Cancelled', 'Rejected'].includes(viewBooking.bookingStatus) && (
+              <>
+                <div className="detail-row">
+                  <span className="lbl">Cancelled By:</span>
+                  <span className="val">{viewBooking.cancelledBy || 'Admin'}{viewBooking.cancelledAt ? ` · ${new Date(viewBooking.cancelledAt).toLocaleString()}` : ''}</span>
+                </div>
+                <div className="detail-row">
+                  <span className="lbl">Refund Status:</span>
+                  <span className="val">{viewBooking.refundStatus === 'NotRefunded' ? 'Not refunded' : viewBooking.refundStatus || 'Not applicable'}</span>
+                </div>
+                {viewBooking.cancelledAt && (
+                  <div className="detail-row">
+                    <span className="lbl">Cancelled At:</span>
+                    <span className="val">{new Date(viewBooking.cancelledAt).toLocaleString()}</span>
+                  </div>
+                )}
+                {viewBooking.cancellationReason && (
+                  <div className="detail-row">
+                    <span className="lbl">Cancellation reason:</span>
+                    <span className="val">{viewBooking.cancellationReason}</span>
+                  </div>
+                )}
+              </>
+            )}
+            {['Cancelled', 'Rejected'].includes(viewBooking.bookingStatus) && ['Paid', 'Refunded'].includes(viewBooking.paymentStatus) && (
+              <div className="refund-admin-panel">
+                <strong>Refund record</strong>
+                <p>Process any refund with the payment provider first, then record its outcome here.</p>
+                <div className="refund-admin-controls">
+                  <select value={refundStatusDraft} onChange={(event) => setRefundStatusDraft(event.target.value)} aria-label="Refund status">
+                    {['NotRefunded', 'RefundPending', 'Refunded', 'RefundFailed'].map((value) => <option key={value} value={value}>{value.replace(/([A-Z])/g, ' $1').trim()}</option>)}
+                  </select>
+                  <input value={refundReferenceDraft} onChange={(event) => setRefundReferenceDraft(event.target.value)} placeholder="Refund transaction reference (optional)" />
+                  <button type="button" onClick={async () => {
+                    const updated = await updateBookingRefundStatus(viewBooking._id || viewBooking.id, refundStatusDraft, refundReferenceDraft);
+                    if (updated) setViewBooking((current) => ({ ...current, ...updated, id: updated._id || updated.id || current.id }));
+                  }}>Save refund status</button>
+                </div>
+                {viewBooking.refundUpdatedAt && <small>Updated {new Date(viewBooking.refundUpdatedAt).toLocaleString()} by {viewBooking.refundUpdatedBy || 'admin'}{viewBooking.refundReference ? ` · Ref ${viewBooking.refundReference}` : ''}</small>}
+              </div>
+            )}
             <div className="detail-row">
               <span className="lbl">Created Timestamp:</span>
               <span className="val font-mono">{viewBooking.createdAt}</span>

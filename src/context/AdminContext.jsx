@@ -174,6 +174,7 @@ export const AdminProvider = ({ children }) => {
 
   const logoutAdmin = () => {
     clearAuthSession();
+    setCurrentView('website');
     addToast('Admin Dashboard locked.', 'info');
   };
 
@@ -309,6 +310,63 @@ export const AdminProvider = ({ children }) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  useEffect(() => {
+    const paymentState = new URLSearchParams(window.location.search);
+    const result = paymentState.get('payment');
+    if (!result) return;
+
+    const sessionId = paymentState.get('session_id');
+    const finishPaymentReturn = async () => {
+      if (result === 'success' && sessionId) {
+        if (!authToken) return;
+        const response = await fetch(`${API_URL}/api/payments/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ sessionId }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Payment verification failed.');
+      }
+
+      if (result === 'cancelled' && paymentState.get('demo') !== '1' && authToken && paymentState.get('booking_id')) {
+        await fetch(`${API_URL}/api/payments/checkout-cancelled`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ bookingId: paymentState.get('booking_id') }),
+        });
+      }
+
+      if (authToken) {
+        const bookingsResponse = await fetch(`${API_URL}/api/bookings`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (bookingsResponse.ok) {
+          const data = await bookingsResponse.json();
+          setBookings(data.map((booking) => ({ ...booking, id: booking._id })));
+        }
+      }
+
+      if (result === 'success' && paymentState.get('demo') === '1') {
+        addToast('Demo payment completed. No money was charged.', 'success');
+      } else if (result === 'success') {
+        addToast('Payment verified. Your booking request has been sent.', 'success');
+      } else if (result === 'cancelled' && paymentState.get('demo') === '1') {
+        addToast('Demo checkout was cancelled. No money was charged.', 'info');
+      } else if (result === 'cancelled') {
+        addToast('Checkout was cancelled. You can retry payment from your bookings.', 'info');
+      }
+      else addToast(paymentState.get('reason') || 'Payment was not completed.', 'error');
+    };
+
+    finishPaymentReturn()
+      .catch((error) => addToast(error.message || 'Unable to verify payment.', 'error'))
+      .finally(() => {
+        const cleanUrl = new URL(window.location.href);
+        ['payment', 'session_id', 'booking_id', 'reason', 'demo'].forEach((key) => cleanUrl.searchParams.delete(key));
+        window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      });
+  }, [authToken]);
+
   // --- CRUD ACTIONS FOR SERVICES ---
   const addService = async (newServiceData) => {
     try {
@@ -339,11 +397,25 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
-  const updateService = (id, updatedFields) => {
-    setServices((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...updatedFields } : item))
-    );
-    addToast(`Service updated successfully!`, 'success');
+  const updateService = async (id, updatedFields) => {
+    try {
+      const service = services.find((item) => item.id === id || item._id === id);
+      const serviceId = service?._id || id;
+      if (authToken && serviceId && !String(serviceId).startsWith('SRV-')) {
+        const response = await fetch(`${API_URL}/api/services/${serviceId}`, {
+          method: 'PUT', headers: getAuthHeaders(), body: JSON.stringify(updatedFields),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not update service.');
+        updatedFields = data;
+      }
+      setServices((prev) => prev.map((item) => (item.id === id || item._id === id ? { ...item, ...updatedFields } : item)));
+      addToast('Service updated successfully!', 'success');
+      return true;
+    } catch (error) {
+      addToast(`Error: ${error.message}`, 'error');
+      return false;
+    }
   };
 
   const deleteService = async (id) => {
@@ -363,7 +435,7 @@ export const AdminProvider = ({ children }) => {
     addToast(`Service "${target?.name || id}" deleted.`, 'info');
   };
 
-  // --- ONLINE PAYMENT (STRIPE CARD / BKASH / NAGAD) ---
+  // --- HOSTED CHECKOUT (STRIPE / SSLCOMMERZ) ---
   const initiateOnlinePayment = async (payload) => {
     const intentRes = await fetch(`${API_URL}/api/payments/create-intent`, {
       method: 'POST',
@@ -381,28 +453,20 @@ export const AdminProvider = ({ children }) => {
     return intentData;
   };
 
-  const confirmOnlinePayment = async (payload) => {
-    const confirmRes = await fetch(`${API_URL}/api/payments/confirm`, {
+  const confirmDemoPayment = async (sessionId) => {
+    const response = await fetch(`${API_URL}/api/payments/confirm-demo`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ sessionId }),
     });
-
-    const confirmData = await confirmRes.json();
-    if (!confirmRes.ok) {
-      throw new Error(confirmData.error || 'Payment confirmation failed');
-    }
-    return confirmData;
-  };
-
-  const processOnlinePayment = async (payload) => {
-    const intentData = await initiateOnlinePayment(payload);
-    return confirmOnlinePayment({
-      transactionId: intentData.transactionId,
-      gateway: intentData.gateway,
-      channel: intentData.channel,
-      maskedAccount: intentData.maskedAccount,
-    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Payment could not be completed.');
+    const updatedBooking = { ...data.booking, id: data.booking?._id || data.booking?.id };
+    setBookings((previous) => previous.map((booking) => (
+      booking.id === updatedBooking.id ? updatedBooking : booking
+    )));
+    addToast('Payment successful. Your reservation request has been sent.', 'success');
+    return updatedBooking;
   };
 
   // --- CRUD ACTIONS FOR BOOKINGS ---
@@ -426,7 +490,7 @@ export const AdminProvider = ({ children }) => {
       const bookingForState = { ...savedBooking, id: savedBooking._id };
 
       setBookings((prev) => [bookingForState, ...prev]);
-      addToast(`Booking created successfully!`, 'success');
+      addToast('Reservation saved. Complete payment to confirm it.', 'info');
       return bookingForState;
     } catch (error) {
       console.error('Error adding booking:', error);
@@ -443,17 +507,59 @@ export const AdminProvider = ({ children }) => {
         body: JSON.stringify({ status: newBookingStatus })
       });
 
-      if (!response.ok) throw new Error('Failed to update status');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Failed to update status');
 
       setBookings((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, bookingStatus: newBookingStatus } : item
+          item.id === id ? { ...item, ...data, id: data._id || data.id || item.id } : item
         )
       );
       addToast(`Booking status changed to ${newBookingStatus}.`, 'success');
     } catch (error) {
       console.error('Error updating booking status:', error);
       addToast(`Error: ${error.message}`, 'error');
+    }
+  };
+
+  const updateBookingRefundStatus = async (id, refundStatus, refundReference = '') => {
+    try {
+      const response = await fetch(`${API_URL}/api/bookings/${id}/refund-status`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ refundStatus, refundReference }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not update refund status.');
+      setBookings((previous) => previous.map((item) => item.id === id
+        ? { ...item, ...data, id: data._id || data.id || id }
+        : item));
+      addToast(`Refund status updated to ${refundStatus}.`, 'success');
+      return data;
+    } catch (error) {
+      addToast(error.message || 'Could not update refund status.', 'error');
+      return null;
+    }
+  };
+
+  const cancelBooking = async (id) => {
+    try {
+      const response = await fetch(`${API_URL}/api/bookings/${id}/cancel`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not cancel this booking.');
+      const cancelledBooking = { ...data, id: data._id || data.id || id };
+      setBookings((previous) => previous.map((item) => (
+        item.id === id ? { ...item, ...cancelledBooking } : item
+      )));
+      addToast(cancelledBooking.paymentStatus === 'Paid' ? 'Booking cancelled. No refund was issued.' : 'Booking cancelled.', 'info');
+      return true;
+    } catch (error) {
+      console.error('Error cancelling booking:', error);
+      addToast(`Error: ${error.message}`, 'error');
+      return false;
     }
   };
 
@@ -539,9 +645,10 @@ export const AdminProvider = ({ children }) => {
         deleteService,
         addBooking,
         initiateOnlinePayment,
-        confirmOnlinePayment,
-        processOnlinePayment,
+        confirmDemoPayment,
         updateBookingStatus,
+        updateBookingRefundStatus,
+        cancelBooking,
         deleteBooking,
         toggleFeedbackVisibility,
         deleteFeedback,

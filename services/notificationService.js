@@ -53,6 +53,15 @@ export const sendSmsNotification = async ({ to, message }) => {
     return { channel: 'sms', sent: false, reason: 'No recipient phone' };
   }
 
+  const phoneDigits = String(to).replace(/\D/g, '');
+  const smsTo = String(to).trim().startsWith('+')
+    ? `+${phoneDigits}`
+    : phoneDigits.startsWith('880')
+      ? `+${phoneDigits}`
+      : phoneDigits.startsWith('01') && phoneDigits.length === 11
+        ? `+880${phoneDigits.slice(1)}`
+        : to;
+
   if (
     process.env.TWILIO_ACCOUNT_SID &&
     process.env.TWILIO_AUTH_TOKEN &&
@@ -61,7 +70,7 @@ export const sendSmsNotification = async ({ to, message }) => {
     const sid = process.env.TWILIO_ACCOUNT_SID;
     const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
     const body = new URLSearchParams({
-      To: to,
+      To: smsTo,
       From: process.env.TWILIO_FROM_PHONE,
       Body: message,
     });
@@ -78,11 +87,11 @@ export const sendSmsNotification = async ({ to, message }) => {
     if (!response.ok) {
       throw new Error(data.message || 'Twilio SMS failed');
     }
-    return { channel: 'sms', mode: 'twilio', sent: true, sid: data.sid, to };
+    return { channel: 'sms', mode: 'twilio', sent: true, sid: data.sid, to: smsTo };
   }
 
   if (process.env.NODE_ENV !== 'test') {
-    console.log(`[SMS HOOK] To: ${to} | Message: ${message}`);
+    console.info(`\n[SMS HOOK]\nTo: ${to}\nMessage: ${message}\n`);
   }
   return { channel: 'sms', mode: 'simulated', sent: true, to, message };
 };
@@ -91,32 +100,105 @@ const buildNotificationCopy = (eventType, booking) => {
   const name = booking.customerName || 'Customer';
   const service = booking.serviceName || 'your service';
   const dateTime = `${booking.bookingDate || ''} ${booking.bookingTime || ''}`.trim();
+  const amount = Number(booking.totalPrice || 0).toLocaleString('en-BD');
+  const bookingRef = String(booking._id || booking.id || '').slice(-8).toUpperCase();
+
+  if (eventType === 'paid') {
+    const closed = ['Cancelled', 'Rejected'].includes(booking.bookingStatus);
+    return {
+      subject: `Payment received: ${service}`,
+      text: [
+        `Hello ${name},`,
+        '',
+        `Your payment of BDT ${amount} for ${service} was successful.`,
+        `Date and time: ${dateTime}`,
+        `Guests / seats: ${booking.seats || 1}`,
+        `Payment method: ${booking.paymentMethod || 'Online payment'}`,
+        `Booking reference: SB-${bookingRef}`,
+        closed ? `Booking status: ${booking.bookingStatus}. Payment arrived after the booking was closed; contact support to review the refund.` : 'Booking status: Waiting for admin approval.',
+        '',
+        'We will notify you when the admin reviews your reservation.',
+        'Thank you for choosing SmartBooking.',
+      ].join('\n'),
+      sms: closed
+        ? `SmartBooking: BDT ${amount} payment received for closed booking ${service} (Ref SB-${bookingRef}). Refund status: ${booking.refundStatus || 'Not refunded'}. Contact support.`
+        : `SmartBooking: Payment successful. ${service}, ${dateTime}, ${booking.seats || 1} seat(s), BDT ${amount}. Ref SB-${bookingRef}. Waiting for admin approval; we will notify you after review.`,
+    };
+  }
 
   if (eventType === 'approved') {
+    const paymentMethod = booking.paymentMethod === 'Sandbox' ? 'Online payment' : booking.paymentMethod || 'Online payment';
     return {
-      subject: `Booking Approved: ${service}`,
-      text: `Hi ${name}, your booking for ${service} on ${dateTime} has been APPROVED.`,
-      sms: `SmartBooking: Hi ${name}, your ${service} booking (${dateTime}) is APPROVED.`,
+      subject: `Reservation approved: ${service} (SB-${bookingRef})`,
+      text: [
+        `Hello ${name},`,
+        '',
+        'Your reservation has been approved by the SmartBooking admin team.',
+        '',
+        'BOOKING DETAILS',
+        `Reference: SB-${bookingRef}`,
+        `Service: ${service}`,
+        `Date and time: ${dateTime}`,
+        `Guests / seats: ${booking.seats || 1}`,
+        `Total paid: BDT ${amount}`,
+        `Payment method: ${paymentMethod}`,
+        `Payment status: ${booking.paymentStatus || 'Paid'}`,
+        'Booking status: APPROVED',
+        '',
+        'Please keep this reference for your records. We look forward to serving you.',
+        'Thank you for choosing SmartBooking.',
+      ].join('\n'),
+      sms: `SmartBooking: Reservation APPROVED. ${service}, ${dateTime}, ${booking.seats || 1} seat(s), BDT ${amount}. Payment ${booking.paymentStatus || 'Paid'} via ${paymentMethod}. Ref SB-${bookingRef}.`,
     };
   }
 
   if (eventType === 'rejected') {
     return {
-      subject: `Booking Update: ${service}`,
-      text: `Hi ${name}, unfortunately your booking for ${service} on ${dateTime} was REJECTED/CANCELLED.`,
-      sms: `SmartBooking: Hi ${name}, your ${service} booking (${dateTime}) was REJECTED/CANCELLED.`,
+      subject: `Reservation update: ${service} (SB-${bookingRef})`,
+      text: `Hello ${name}, your reservation for ${service} on ${dateTime} (reference SB-${bookingRef}) was ${String(booking.bookingStatus || 'REJECTED').toUpperCase()}. Please contact support if you need help.`,
+      sms: `SmartBooking: ${service} on ${dateTime} (ref SB-${bookingRef}) was ${String(booking.bookingStatus || 'REJECTED').toUpperCase()}. Contact support for help.`,
+    };
+  }
+
+  if (eventType === 'cancelled') {
+    const paid = booking.paymentStatus === 'Paid';
+    const refundLine = paid
+      ? `Payment status: Paid. Refund status: ${booking.refundStatus === 'Refunded' ? 'Refunded' : 'Not refunded'}.`
+      : 'No payment was collected for this booking.';
+    const cancelledBy = booking.cancelledBy === 'Customer' ? 'you' : booking.cancelledBy === 'System' ? 'the payment system' : 'our admin team';
+    return {
+      subject: `Reservation cancelled: ${service} (SB-${bookingRef})`,
+      text: [
+        `Hello ${name},`,
+        '',
+        `Your reservation for ${service} has been cancelled by ${cancelledBy}.`,
+        `Date and time: ${dateTime}`,
+        `Guests / seats: ${booking.seats || 1}`,
+        `Booking reference: SB-${bookingRef}`,
+        refundLine,
+        paid && booking.refundStatus !== 'Refunded' ? 'No refund is issued when a booking is cancelled.' : '',
+        '',
+        'Contact support if you need help with this reservation.',
+      ].filter(Boolean).join('\n'),
+      sms: `SmartBooking: ${service} booking (${dateTime}, ${booking.seats || 1} seat(s), ref SB-${bookingRef}) cancelled by ${cancelledBy}. ${refundLine}${paid && booking.refundStatus !== 'Refunded' ? ' No refund is issued.' : ''}`,
     };
   }
 
   return {
-    subject: `Booking Received: ${service}`,
-    text: `Hi ${name}, we received your booking for ${service} on ${dateTime}. Payment status: ${booking.paymentStatus || 'Pending'}.`,
-    sms: `SmartBooking: Hi ${name}, booking for ${service} on ${dateTime} received (${booking.paymentStatus || 'Pending'}).`,
+    subject: `Booking update: ${service}`,
+    text: `Hello ${name}, we received your booking for ${service} on ${dateTime}.`,
+    sms: `SmartBooking: Booking received for ${service} on ${dateTime}.`,
   };
 };
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
 
 /**
- * Triggers non-blocking email and SMS hooks on booking create, approve, or reject transitions.
+ * Sends email and SMS after payment success and admin approval/rejection transitions.
  */
 export const notifyBookingEvent = async (eventType, booking) => {
   const copy = buildNotificationCopy(eventType, booking);
@@ -126,7 +208,7 @@ export const notifyBookingEvent = async (eventType, booking) => {
       to: booking.customerEmail,
       subject: copy.subject,
       text: copy.text,
-      html: `<p>${copy.text}</p>`,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#1f2937">${copy.text.split('\n').map(escapeHtml).join('<br>')}</div>`,
     }),
     sendSmsNotification({
       to: booking.customerPhone,

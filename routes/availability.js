@@ -15,18 +15,24 @@ router.get('/:id/availability', async (req, res) => {
     const { startDate, endDate } = req.query;
 
     const query = { serviceId: id };
+    const bookingQuery = {
+      serviceId: id,
+      bookingStatus: { $nin: ['Cancelled', 'Rejected'] },
+    };
     if (startDate && endDate) {
       const start = new Date(startDate);
       const end = new Date(endDate);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+        return res.status(400).json({ error: 'A valid startDate and endDate range is required.' });
+      }
       query.startDate = { $lte: end };
       query.endDate = { $gte: start };
+      bookingQuery.bookingDate = { $gte: startDate, $lte: endDate };
     }
 
     const blackoutDates = await Availability.find(query).sort({ startDate: 1 });
-    const activeBookings = await Booking.find({
-      serviceId: id,
-      status: { $ne: 'Cancelled' },
-    }).select('bookingDate timeSlot status customerName');
+    const activeBookings = await Booking.find(bookingQuery)
+      .select('bookingDate bookingTime bookingStatus seats');
 
     res.json({
       serviceId: id,

@@ -15,8 +15,23 @@ const bookingSchema = new mongoose.Schema({
   paymentStatus: { type: String, enum: ['Pending', 'Paid', 'Failed', 'Refunded'], default: 'Pending' },
   paymentAccountMasked: { type: String },
   transactionId: { type: String },
+  providerTransactionId: { type: String },
   paidAt: { type: Date },
   bookingStatus: { type: String, default: 'Pending' },
+  capacityReleased: { type: Boolean, default: false },
+  cancelledAt: { type: Date },
+  cancelledBy: { type: String, enum: ['Customer', 'Admin', 'System'] },
+  cancellationReason: { type: String, default: '' },
+  refundStatus: { type: String, enum: ['NotApplicable', 'NotRefunded', 'RefundPending', 'Refunded', 'RefundFailed'], default: 'NotApplicable' },
+  refundUpdatedAt: { type: Date },
+  refundUpdatedBy: { type: String },
+  refundReference: { type: String, default: '' },
+  paymentFailedAt: { type: Date },
+  approvedAt: { type: Date },
+  rejectedAt: { type: Date },
+  serviceLocation: { type: String, default: '' },
+  serviceContactPhone: { type: String, default: '' },
+  serviceContactEmail: { type: String, default: '' },
   createdAt: { type: String }
 }, { collection: 'smart_booking' });
 

@@ -1,5 +1,4 @@
 <div align="center">
-  <img src="public/hero-bg.webp" alt="Smart Booking System booking experience" width="100%" />
 
   <h1>Smart Booking System</h1>
   <p><strong>Discover services. Book with confidence. Manage every reservation.</strong></p>

@@ -30,16 +30,50 @@ Additional coverage:
 
 ## Captured Test Results
 
-Command executed: `npm test -- --verbose` (Windows shell: `npm.cmd test -- --verbose`)
+Command executed: `npm test -- --json --outputFile=.test-results.tmp.json` (Windows shell: `npm.cmd test -- --json --outputFile=.test-results.tmp.json`). The temporary JSON report was removed after capturing the assertion names and durations below.
 
 ```text
 > smart-booking-system@0.0.0 test
-> node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --verbose
+> node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand --json --outputFile=.test-results.tmp.json
+
+PASS tests/api.test.js
+  Smart Booking System API Integration Tests
+    Hosted demo checkout
+      √ creates an owner-scoped checkout session (41 ms)
+      √ marks only the signed-in owner's demo booking as sandbox-paid (10 ms)
+    GET /api/services/:id/availability
+      √ returns blackout periods and non-cancelled bookings using booking schema fields (6 ms)
+      √ rejects an invalid date range (6 ms)
+    GET /api/services
+      √ returns 200 and list of services on success (7 ms)
+      √ returns 500 when database query fails (4 ms)
+      √ returns 401 when unauthenticated (4 ms)
+    POST /api/services
+      √ returns 201 when admin creates a service (10 ms)
+      √ returns 401 when no auth token is provided (3 ms)
+      √ returns 403 when non-admin user tries to create a service (9 ms)
+    GET /api/bookings
+      √ returns 200 and user bookings when authenticated (5 ms)
+      √ returns 401 when unauthenticated (3 ms)
+    POST /api/bookings
+      √ returns 201 when authenticated user books an available date (11 ms)
+      √ returns 409 when booking date falls in a blackout period (5 ms)
+      √ returns 401 when unauthenticated (5 ms)
+    PUT /api/bookings/:id/status
+      √ returns 200 when admin updates booking status (7 ms)
+      √ returns 403 when non-admin tries to update booking status (3 ms)
+      √ returns 404 when booking does not exist (7 ms)
+    DELETE /api/bookings/:id
+      √ returns 200 when booking owner deletes their booking (4 ms)
+      √ returns 403 when another user tries to delete someone else booking (3 ms)
+      √ returns 404 when booking is not found (3 ms)
+    POST /api/bookings/:id/cancel
+      √ keeps a paid booking and records that the customer cancelled without refund (7 ms)
 
 Test Suites: 1 passed, 1 total
 Tests:       22 passed, 22 total
 Snapshots:   0 total
-Time:        8.988 s
+Time:        1.235 s
 Ran all test suites.
 ```
 

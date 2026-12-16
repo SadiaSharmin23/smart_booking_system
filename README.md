@@ -1,127 +1,96 @@
 # Smart Booking System
 
-A full-stack service booking and management platform built with **React**, **Vite**, **Express**, and **MongoDB**. It supports role-based authentication, service catalog management, booking workflows, payment intent handling, and automated notifications.
+A full-stack booking and service management application. Customers can explore services, reserve seats, pay through a hosted checkout, and track booking updates. Administrators can manage services, reservations, availability, and reports.
 
----
+## Highlights
 
-## Features
+- JWT registration and login with role-based access for customers and administrators.
+- Service catalog with booking, cancellation, and customer-specific reservation views.
+- Stripe Checkout and SSLCommerz payment integrations, with a local demo mode.
+- Availability blackout dates with overlapping-range checks and seat-capacity tracking.
+- Booking analytics for reservation status and seat utilisation.
+- Email and SMS notification hooks through SMTP and Twilio.
 
-- **Authentication & Authorization**: JWT-based registration, login, and protected routes with role-based access control (`admin` and standard users), plus automatic default admin seeding on startup.
-- **Service Management**: Admins can create and manage services; authenticated users can browse available services.
-- **Booking Workflow**: Users can create, view, and cancel bookings. Admins can update booking statuses.
-- **Payment Integration**: Built-in payment endpoints (`/api/payments/create-intent` and `/api/payments/confirm`) with support for Stripe and SSLCommerz configuration.
-- **Notifications**: Event-driven booking notifications via `nodemailer` (SMTP) and optional Twilio SMS integration.
+## Technology
 
----
+| Area | Stack |
+| --- | --- |
+| Frontend | React, Vite, JavaScript, CSS |
+| Backend | Node.js, Express |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, bcryptjs |
+| Payments | Stripe Checkout, SSLCommerz |
+| Notifications | Nodemailer/SMTP, Twilio |
+| Charts and testing | Recharts, Jest, Supertest |
 
-## Tech Stack
-
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | React 19, Vite 8, Lucide React |
-| **Backend** | Node.js, Express 5, Mongoose |
-| **Auth & Security** | JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `cors`, `dotenv` |
-| **Notifications** | `nodemailer` (SMTP), Twilio (optional) |
-
----
-
-## Project Structure
+## Project layout
 
 ```text
 smart_booking_system/
-├── middleware/         # JWT authentication & admin role guards
-├── models/             # Mongoose schemas (User, Service, Booking)
-├── routes/             # Express route modules (auth, payments)
-├── services/           # Notification service (email/SMS)
-├── src/                # React frontend (components, context, data, utils)
-├── server.js           # Express server entry point
-├── vite.config.js      # Vite configuration
-└── package.json        # Dependencies and scripts
+|-- middleware/    Authentication and authorization
+|-- models/        Mongoose data models
+|-- routes/        Authentication, payment, and availability routes
+|-- services/      Payment, capacity, and notification services
+|-- src/           React application and admin dashboard
+|-- tests/         Jest and Supertest API tests
+|-- docs/          Schema, API, and testing documentation
+|-- server.js      Express API entry point
+`-- package.json   Dependencies and npm scripts
 ```
 
----
+## Requirements
 
-## Getting Started
+- Node.js and npm
+- A MongoDB database, local or hosted
 
-### 1. Prerequisites
+## Setup
 
-- **Node.js** (v18+ recommended)
-- **npm**
-- **MongoDB** (MongoDB Atlas URI or local MongoDB instance)
+1. Install dependencies from the project directory:
 
-### 2. Installation
+   ```bash
+   npm install
+   ```
 
-Navigate to the project directory and install dependencies:
+2. Create a `.env` file based on `.env.example`. Set `MONGODB_URI`, a strong `JWT_SECRET`, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` with at least 12 characters.
 
-```bash
-cd smart_booking_system
-npm install
-```
+3. Start the API and frontend in separate terminals:
 
-Copy `.env.example` to `.env` and set `MONGODB_URI`, a strong `JWT_SECRET`, and the admin credentials. `PAYMENT_MODE=demo` runs the local demonstration checkout. To present the actual hosted provider checkout without real charges, set `PAYMENT_MODE=live`, use a Stripe test key (`sk_test_...`) or SSLCommerz sandbox Store ID/password, and keep `SSLCOMMERZ_SANDBOX=true` and `ALLOW_REAL_PAYMENTS=false`. Stripe test checkout can return to localhost. SSLCommerz needs `API_PUBLIC_URL` set to a public HTTPS address (use an HTTPS tunnel for a local backend) so the gateway can call back and the server can verify the transaction. The server blocks Stripe live keys and SSLCommerz live mode unless `ALLOW_REAL_PAYMENTS=true` is explicitly enabled. Keep gateway secrets on the server and never commit `.env`. See [Payment presentation setup](docs/PAYMENT_PRESENTATION.md) for the exact walkthrough.
+   **API**
 
-### 3. Running the Application
+   ```bash
+   node server.js
+   ```
 
-Run the backend and frontend in two separate terminals from `smart_booking_system/`:
+   **Frontend**
 
-**Backend Server:**
-```bash
-node server.js
-```
+   ```bash
+   npm run dev
+   ```
 
-**Frontend (Vite Dev Server):**
-```bash
-npm run dev
-```
+   Open the local URL printed by Vite, usually `http://localhost:5173`. The API defaults to port `5000`.
 
----
+The example configuration uses `PAYMENT_MODE=demo`, which runs the checkout flow without charging money. To configure Stripe or SSLCommerz sandbox checkout, follow the [payment setup guide](docs/PAYMENT_PRESENTATION.md). Provider credentials must stay in the server environment. SMTP and Twilio settings are optional; configure them to deliver email and SMS notifications.
 
-## Available Scripts
+## Common commands
 
-| Script | Description |
-| :--- | :--- |
-| `npm run dev` | Starts the Vite development server |
-| `npm run build` | Builds the frontend for production |
-| `npm run preview` | Previews the production build locally |
-| `npm run lint` | Runs ESLint across the project |
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `node server.js` | Start the Express API |
+| `npm test` | Run Jest and Supertest API tests |
+| `npm run lint` | Check JavaScript and JSX with ESLint |
+| `npm run build` | Create the production frontend build |
+| `npm run preview` | Preview the production build locally |
 
----
+## API and technical docs
 
-## API Endpoints
+- [OpenAPI specification](docs/openapi.yaml) - routes, authentication, and sample requests and responses.
+- [Database schema reference](docs/SCHEMA.md) - Mongoose fields, types, constraints, and indexes.
+- [Testing methodology and results](docs/TESTING.md) - test coverage, setup, and captured Jest results.
+- [Payment setup guide](docs/PAYMENT_PRESENTATION.md) - demo and provider sandbox configuration.
 
-### Auth
-- `POST /api/auth/register` — Register a new user
-- `POST /api/auth/login` — Authenticate user and return JWT
-- `GET /api/auth/me` — Get current authenticated user profile
+## Security notes
 
-### Services
-- `GET /api/services` — List all services *(Authenticated)*
-- `POST /api/services` — Create a new service *(Admin only)*
-- `PUT /api/services/:id` — Update a service *(Admin only)*
-- `DELETE /api/services/:id` — Delete a service *(Admin only)*
-- `GET /api/services/:id/availability` — List blackout dates and active bookings
-- `POST /api/services/:id/availability/block` — Add a blackout range *(Admin only)*
-- `DELETE /api/services/:id/availability/block/:blockId` — Remove a blackout range *(Admin only)*
-
-### Bookings
-- `GET /api/bookings` — List bookings *(Authenticated)*
-- `POST /api/bookings` — Create a new booking *(Authenticated)*
-- `PUT /api/bookings/:id/status` — Update booking status *(Admin only)*
-- `POST /api/bookings/:id/cancel` — Cancel an owned booking
-- `PUT /api/bookings/:id/refund-status` — Update refund tracking *(Admin only)*
-- `DELETE /api/bookings/:id` — Delete an eligible owned booking or admin booking
-
-### Payments
-- `POST /api/payments/create-intent` — Create a payment intent *(Authenticated)*
-- `POST /api/payments/confirm` — Confirm a payment *(Authenticated)*
-- Stripe Checkout and SSLCommerz callback/webhook routes are documented in [docs/openapi.yaml](docs/openapi.yaml).
-
-Set `JWT_SECRET` and `ADMIN_PASSWORD` before running the API. The first admin account is created only when `ADMIN_PASSWORD` is configured with at least 12 characters. Keep provider secrets on the server and configure SMTP/Twilio variables to deliver notifications.
-
----
-
-## Technical Documentation
-
-- **Database Schemas (Field-Level, Types & Indexes)**: [docs/SCHEMA.md](docs/SCHEMA.md)
-- **OpenAPI / Swagger Specification**: [docs/openapi.yaml](docs/openapi.yaml)
-- **API Integration Testing (Jest + Supertest Results)**: [docs/TESTING.md](docs/TESTING.md)
+- Set `JWT_SECRET` and admin credentials before running the API.
+- Keep payment, SMTP, and Twilio credentials in `.env`; do not commit that file.
+- Keep `ALLOW_REAL_PAYMENTS=false` while using provider test or sandbox credentials.

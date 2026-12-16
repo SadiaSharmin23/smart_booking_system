@@ -1,85 +1,101 @@
-# Database Schema Documentation (Mongoose Models)
+# Database Schema Documentation
 
-This document provides field-level technical documentation for all MongoDB/Mongoose models used in **Smart Booking System**, including field types, validation rules, default values, and indexes.
+Field definitions below match the Mongoose models in `models/`. MongoDB creates an `_id` ObjectId primary key for every document. “—” means no explicit default or secondary index is declared.
 
----
+## User (`models/User.js`)
 
-## 1. User (`models/User.js`)
+| Field | Type | Required | Default | Constraints | Index |
+|---|---|---:|---|---|---|
+| `name` | String | Yes | — | Trimmed | — |
+| `email` | String | Yes | — | Lowercase, trimmed, unique | Unique |
+| `password` | String | Yes | — | Hashed with bcryptjs by auth routes; minimum 6 characters | — |
+| `role` | String | No | `user` | Enum: `user`, `admin` | — |
+| `createdAt` | Date | No | `Date.now` | Account creation time | — |
 
-Stores registered customers and administrators.
+## Service (`models/Service.js`)
 
-| Field | Type | Required | Default | Constraints / Notes | Index |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `_id` | `ObjectId` | Auto | Auto-generated | Primary key | Primary |
-| `name` | `String` | Yes | — | Trimmed | — |
-| `email` | `String` | Yes | — | Lowercase, trimmed | `unique: true` |
-| `password` | `String` | Yes | — | Hashed with `bcryptjs`, `minlength: 6` | — |
-| `role` | `String` | No | `'user'` | Enum: `['user', 'admin']` | — |
-| `createdAt` | `Date` | No | `Date.now` | Account creation timestamp | — |
+| Field | Type | Required | Default | Constraints | Index |
+|---|---|---:|---|---|---|
+| `name` | String | Yes | — | Display name | — |
+| `category` | String | Yes | — | Service category | — |
+| `price` | String | Yes | — | Price per unit | — |
+| `availableSeats` | String | No | — | Capacity per time slot | — |
+| `location` | String | Yes | — | City or venue | — |
+| `contactPhone` | String | No | `''` | Provider phone | — |
+| `contactEmail` | String | No | `''` | Provider email | — |
+| `duration` | String | No | — | Display duration | — |
+| `imageUrl` | String | No | — | Cover image path or URL | — |
+| `shortDescription` | String | No | — | Card summary | — |
+| `status` | String | No | `Active` | Service availability | — |
+| `isFeatured` | Boolean | No | `false` | Feature on landing page | — |
+| `createdAt` | Date | No | `Date.now` | Creation time | — |
 
----
+## Booking (`models/Booking.js`)
 
-## 2. Service (`models/Service.js`)
+Collection: `smart_booking`.
 
-Stores bookable services (Restaurants, Hotels, Resorts, Flights, Events).
+| Field | Type | Required | Default | Constraints | Index |
+|---|---|---:|---|---|---|
+| `userId` | ObjectId | Yes | — | Ref: `User` | `{ userId: 1 }` |
+| `customerName` | String | Yes | — | Customer display name | — |
+| `customerEmail` | String | Yes | — | Notification recipient | — |
+| `customerPhone` | String | No | — | SMS recipient | — |
+| `serviceId` | String | Yes | — | Service ObjectId or seeded service ID | — |
+| `serviceName` | String | Yes | — | Service name snapshot | — |
+| `bookingDate` | String | Yes | — | Date string (`YYYY-MM-DD`) | — |
+| `bookingTime` | String | Yes | — | Selected time slot | — |
+| `seats` | Number | Yes | — | Minimum 1 | — |
+| `totalPrice` | Number | Yes | — | Calculated by server | — |
+| `paymentMethod` | String | No | `Card` | Enum: `Stripe`, `SSLCommerz`, `Card`, `bKash`, `Nagad`, `Sandbox` | — |
+| `paymentStatus` | String | No | `Pending` | Enum: `Pending`, `Paid`, `Failed`, `Refunded` | — |
+| `paymentAccountMasked` | String | No | — | Masked account data only | — |
+| `transactionId` | String | No | — | Internal gateway/session reference | — |
+| `providerTransactionId` | String | No | — | Provider reference | — |
+| `paidAt` | Date | No | — | Payment completion time | — |
+| `bookingStatus` | String | No | `Pending` | Enum: `Pending`, `Approved`, `Confirmed`, `Rejected`, `Cancelled`, `Completed` | — |
+| `capacityReleased` | Boolean | No | `false` | Prevents duplicate capacity release | — |
+| `cancelledAt` | Date | No | — | Cancellation time | — |
+| `cancelledBy` | String | No | — | Enum: `Customer`, `Admin`, `System` | — |
+| `cancellationReason` | String | No | `''` | Cancellation/rejection reason | — |
+| `refundStatus` | String | No | `NotApplicable` | Enum: `NotApplicable`, `NotRefunded`, `RefundPending`, `Refunded`, `RefundFailed` | — |
+| `refundUpdatedAt` | Date | No | — | Refund status update time | — |
+| `refundUpdatedBy` | String | No | — | Admin identifier | — |
+| `refundReference` | String | No | `''` | Provider refund reference | — |
+| `paymentFailedAt` | Date | No | — | Payment failure time | — |
+| `approvedAt` | Date | No | — | Approval time | — |
+| `rejectedAt` | Date | No | — | Rejection time | — |
+| `serviceLocation` | String | No | `''` | Service location snapshot | — |
+| `serviceContactPhone` | String | No | `''` | Service phone snapshot | — |
+| `serviceContactEmail` | String | No | `''` | Service email snapshot | — |
+| `createdAt` | String | No | — | Creation time formatted by route | — |
 
-| Field | Type | Required | Default | Constraints / Notes | Index |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `_id` | `ObjectId` | Auto | Auto-generated | Primary key | Primary |
-| `name` | `String` | Yes | — | Service display name | — |
-| `category` | `String` | Yes | — | e.g., `Restaurant`, `Hotel`, `Resort`, `Flight`, `Events` | — |
-| `price` | `String` | Yes | — | Price per unit/night/seat | — |
-| `availableSeats` | `String` | No | — | Capacity / available seats | — |
-| `location` | `String` | Yes | — | City or venue location | — |
-| `duration` | `String` | No | — | e.g., `2 Hours`, `Night`, `45 Mins` | — |
-| `imageUrl` | `String` | No | — | Cover image URL or `/public` path | — |
-| `shortDescription` | `String` | No | — | Brief summary for cards | — |
-| `status` | `String` | No | `'Active'` | Service availability status | — |
-| `isFeatured` | `Boolean` | No | `false` | Highlights service on landing page | — |
-| `createdAt` | `Date` | No | `Date.now` | Creation timestamp | — |
+## Availability (`models/Availability.js`)
 
----
+| Field | Type | Required | Default | Constraints | Index |
+|---|---|---:|---|---|---|
+| `serviceId` | String | Yes | — | Service identifier | `{ serviceId: 1 }` and compound index |
+| `startDate` | Date | Yes | — | Inclusive blackout start | Compound index |
+| `endDate` | Date | Yes | — | Inclusive blackout end | Compound index |
+| `reason` | String | No | `Blocked by Admin` | Trimmed explanation | — |
+| `isBlackout` | Boolean | No | `true` | Marks an unavailable range | — |
+| `createdBy` | ObjectId | No | — | Ref: `User` | — |
+| `createdAt` / `updatedAt` | Date | Auto | Automatic | Mongoose timestamps | — |
 
-## 3. Booking (`models/Booking.js`)
+Compound index: `{ serviceId: 1, startDate: 1, endDate: 1 }`.
 
-Collection name: `smart_booking`. Stores customer reservations and payment metadata.
+## BookingSlot (`models/BookingSlot.js`)
 
-| Field | Type | Required | Default | Constraints / Notes | Index |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `_id` | `ObjectId` | Auto | Auto-generated | Primary key | Primary |
-| `userId` | `ObjectId` | Yes | — | Ref: `'User'` | `index: true` |
-| `customerName` | `String` | Yes | — | Guest/customer full name | — |
-| `customerEmail` | `String` | Yes | — | Guest/customer email | — |
-| `customerPhone` | `String` | No | — | Contact phone number | — |
-| `serviceId` | `String` | Yes | — | Service ID (`ObjectId` or `SRV-*`) | — |
-| `serviceName` | `String` | Yes | — | Booked service name | — |
-| `bookingDate` | `String` | Yes | — | `YYYY-MM-DD` | — |
-| `bookingTime` | `String` | Yes | — | Preferred time slot | — |
-| `seats` | `Number` | Yes | — | `min: 1` | — |
-| `totalPrice` | `Number` | Yes | — | Calculated total amount | — |
-| `paymentMethod` | `String` | No | `'Card'` | Enum: `['Stripe', 'SSLCommerz', 'Card', 'bKash', 'Nagad', 'Sandbox']` | — |
-| `paymentStatus` | `String` | No | `'Pending'` | Enum: `['Pending', 'Paid', 'Failed', 'Refunded']` | — |
-| `paymentAccountMasked` | `String` | No | — | Masked card or wallet number | — |
-| `transactionId` | `String` | No | — | Gateway transaction reference | — |
-| `paidAt` | `Date` | No | — | Payment completion timestamp | — |
-| `bookingStatus` | `String` | No | `'Pending'` | `Pending`, `Confirmed`, `Cancelled`, `Completed` | — |
-| `createdAt` | `String` | No | — | Creation date string | — |
+| Field | Type | Required | Default | Constraints | Index |
+|---|---|---:|---|---|---|
+| `serviceId` | String | Yes | — | Service identifier | Unique compound index |
+| `bookingDate` | String | Yes | — | Slot date | Unique compound index |
+| `bookingTime` | String | Yes | — | Slot time | Unique compound index |
+| `capacity` | Number | Yes | — | Minimum 0 | — |
+| `reservedSeats` | Number | Yes | `0` | Minimum 0 | — |
+| `createdAt` / `updatedAt` | Date | Auto | Automatic | Mongoose timestamps | — |
 
----
+Unique compound index: `{ serviceId: 1, bookingDate: 1, bookingTime: 1 }`.
 
-## 4. Availability (`models/Availability.js`)
+## PaymentSession (`models/PaymentSession.js`)
 
-Stores admin-configured blackout/blocked date ranges per service.
-
-| Field | Type | Required | Default | Constraints / Notes | Index |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `_id` | `ObjectId` | Auto | Auto-generated | Primary key | Primary |
-| `serviceId` | `String` | Yes | — | Service ID (`ObjectId` or `SRV-*`) | `index: true` |
-| `startDate` | `Date` | Yes | — | Start of blackout period | Compound |
-| `endDate` | `Date` | Yes | — | End of blackout period | Compound |
-| `reason` | `String` | No | `'Blocked by Admin'` | Trimmed reason (e.g. `Holiday`) | — |
-| `isBlackout` | `Boolean` | No | `true` | Marks range as unavailable | — |
-| `createdBy` | `ObjectId` | No | — | Ref: `'User'` (Admin) | — |
-| `createdAt` / `updatedAt` | `Date` | Auto | `timestamps: true` | Mongoose timestamps | — |
-
-**Compound Index:** `{ serviceId: 1, startDate: 1, endDate: 1 }` for fast overlap and availability queries.
+Payment sessions store provider and sandbox checkout state. Fields: `bookingId` (ObjectId, required, ref `Booking`), `userId` (ObjectId, required, ref `User`), `sessionId` (String, required, unique), `gateway` (String enum `Stripe`, `SSLCommerz`, required), `channel` (String enum `Card`, `bKash`, `Nagad`, required), `amount` (Number, required, minimum `0.01`), `currency` (String, default `BDT`), `walletPhone` / `walletPhoneMasked` (String, default `''`), `otpHash` (String, default `''`), `otpExpiresAt` / `otpSentAt` / `otpVerifiedAt` (Date, default `null`), `otpAttempts` (Number, default `0`), `status` (String enum `Pending`, `Paid`, `Failed`, `Cancelled`, default `Pending`), `expiresAt` (Date, required), and automatic `createdAt`/`updatedAt` timestamps. The model declares indexes for `sessionId` (unique), `bookingId`, and `userId`.

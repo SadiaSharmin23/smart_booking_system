@@ -30,6 +30,10 @@ app.use(cors());
 app.use('/api/payments/stripe/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
 
 /**
  * Ensures at least one admin user exists so the Admin Dashboard can log in via JWT.
@@ -39,7 +43,11 @@ const ensureDefaultAdmin = async () => {
     const adminEmail = (process.env.ADMIN_EMAIL || 'admin@smartbooking.com').toLowerCase().trim();
     const existingAdmin = await User.findOne({ email: adminEmail });
     if (!existingAdmin) {
-      const adminPassword = process.env.ADMIN_PASSWORD || 'booking123';
+      const adminPassword = process.env.ADMIN_PASSWORD;
+      if (!adminPassword || adminPassword.length < 12) {
+        console.error('Admin account was not seeded: set ADMIN_PASSWORD to a unique password of at least 12 characters.');
+        return;
+      }
       const hashedPassword = await bcrypt.hash(adminPassword, 10);
       await User.create({
         name: 'System Admin',
@@ -215,6 +223,7 @@ app.post('/api/bookings', authenticate, async (req, res) => {
       await BookingSlot.updateOne({ serviceId: service._id.toString(), bookingDate, bookingTime, reservedSeats: { $gte: seats } }, { $inc: { reservedSeats: -seats } });
       throw saveError;
     }
+    await notifyBookingEvent('created', savedBooking);
     res.status(201).json(savedBooking);
   } catch (error) {
     res.status(error.code === 'SEATS_FULL' ? 409 : 500).json({ error: error.message });

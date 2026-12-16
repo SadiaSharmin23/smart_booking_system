@@ -13,7 +13,11 @@ const syncServices = async () => {
     console.log('Connected to MongoDB...');
 
     await Service.deleteMany({});
-    const docs = INITIAL_SERVICES.map(({ id, ...rest }) => rest);
+    const docs = INITIAL_SERVICES.map((service) => {
+      const document = { ...service };
+      delete document.id;
+      return document;
+    });
     const inserted = await Service.insertMany(docs);
 
     console.log(`Synced ${inserted.length} services to MongoDB!`);

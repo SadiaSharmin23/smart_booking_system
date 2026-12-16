@@ -1,62 +1,21 @@
-# API Integration Testing — Methodology & Results
+# API Integration Test Methodology and Results
 
 ## Methodology
 
-- **Framework & Tools**: **Jest** (ESM mode via `--experimental-vm-modules`) + **Supertest** against the exported Express `app` (`server.js`).
-- **Environment Isolation**: `NODE_ENV=test` prevents `app.listen()` from binding a port during tests.
-- **Database Mocking**: Mongoose model methods are stubbed with `jest.spyOn(...)` and restored after each test (`jest.restoreAllMocks()`), while the real Express router, JWT middleware, and role guard execute end-to-end.
-- **Coverage Scope**: Both **success paths** (`200`, `201`) and **failure paths** (`401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `500 Internal Server Error`) are verified for:
-  - `GET /api/services`
-  - `GET /api/services/:id/availability` (including invalid date ranges and booking schema fields)
-  - `POST /api/services`
-  - `GET /api/bookings`
-  - `POST /api/bookings`
-  - `PUT /api/bookings/:id/status`
-  - `DELETE /api/bookings/:id`
-  - Demo checkout creation and owner-scoped payment confirmation
+- **Tools:** Jest in Node ESM mode and Supertest, exercising the exported Express app and its real route handlers, JWT middleware, and role guards.
+- **Isolation:** `NODE_ENV=test` prevents the app from listening on a network port. Mongoose model operations and the notification delivery adapter are stubbed with Jest spies, so these tests do not require a live MongoDB or email/SMS provider and do not validate database indexes or third-party delivery.
+- **Coverage:** success and representative failure paths for the six assignment endpoints: `GET /api/services`, `POST /api/services`, `GET /api/bookings`, `POST /api/bookings`, `PUT /api/bookings/:id/status`, and `DELETE /api/bookings/:id`. The booking creation case asserts that the created-event notification is dispatched. Additional cases cover blackout availability, cancellation, owner-scoped checkout, and demo payment confirmation.
+- **Auth cases:** unauthenticated access and non-admin access are checked where routes require authentication/administrator privileges; booking ownership is checked for reads, deletion, and payments.
 
----
+## Captured Results
 
-## Captured Test Results
-
-Command executed: `npm test`
+Command: `npm test`
 
 ```text
-> smart-booking-system@0.0.0 test
-> node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
-
 PASS tests/api.test.js
-  Smart Booking System API Integration Tests
-    GET /api/services
-      √ returns 200 and list of services on success (63 ms)
-      √ returns 500 when database query fails (7 ms)
-      √ returns 401 when unauthenticated
-    GET /api/services/:id/availability
-      √ returns blackout periods and non-cancelled bookings using booking schema fields
-      √ rejects an invalid date range
-    POST /api/services
-      √ returns 201 when admin creates a service (23 ms)
-      √ returns 401 when no auth token is provided (4 ms)
-      √ returns 403 when non-admin user tries to create a service (4 ms)
-    GET /api/bookings
-      √ returns 200 and user bookings when authenticated (4 ms)
-      √ returns 401 when unauthenticated (4 ms)
-    POST /api/bookings
-      √ returns 201 when authenticated user books an available date (6 ms)
-      √ returns 409 when booking date falls in a blackout period (4 ms)
-      √ returns 401 when unauthenticated (4 ms)
-    PUT /api/bookings/:id/status
-      √ returns 200 when admin updates booking status (5 ms)
-      √ returns 403 when non-admin tries to update booking status (4 ms)
-      √ returns 404 when booking does not exist (3 ms)
-    DELETE /api/bookings/:id
-      √ returns 200 when booking owner deletes their booking (4 ms)
-      √ returns 403 when another user tries to delete someone else booking (4 ms)
-      √ returns 404 when booking is not found (4 ms)
-
 Test Suites: 1 passed, 1 total
-Tests:       21 passed, 21 total
+Tests:       22 passed, 22 total
 Snapshots:   0 total
-Time:        20.014 s
-Ran all test suites.
 ```
+
+The test suite uses mocked database calls. Run the API against a disposable MongoDB database separately before deployment to verify persistence, indexes, and provider callbacks end to end.

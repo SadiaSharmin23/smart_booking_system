@@ -3,22 +3,18 @@ import { useAdmin } from '../../../context/AdminContext';
 import {
   Globe,
   Palette,
-  Calendar,
   BellRing,
   Moon,
   Save,
-  CheckCircle2,
-  Building,
   Mail,
   Phone,
   MapPin,
-  Sliders,
-  Sparkles
+  Sliders
 } from 'lucide-react';
 import './SettingsManager.css';
 
 const SettingsManager = () => {
-  const { settings, updateSettings, themeMode, setThemeMode, addToast } =
+  const { settings, updateSettings, themeMode, setThemeMode } =
     useAdmin();
 
   const [activeSection, setActiveSection] = useState('general');

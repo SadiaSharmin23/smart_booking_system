@@ -103,6 +103,25 @@ const buildNotificationCopy = (eventType, booking) => {
   const amount = Number(booking.totalPrice || 0).toLocaleString('en-BD');
   const bookingRef = String(booking._id || booking.id || '').slice(-8).toUpperCase();
 
+  if (eventType === 'created') {
+    return {
+      subject: `Booking received: ${service} (SB-${bookingRef})`,
+      text: [
+        `Hello ${name},`,
+        '',
+        `We received your booking request for ${service}.`,
+        `Date and time: ${dateTime}`,
+        `Guests / seats: ${booking.seats || 1}`,
+        `Total: BDT ${amount}`,
+        `Booking reference: SB-${bookingRef}`,
+        'Booking status: Pending payment and admin review.',
+        '',
+        'We will send another update when your payment or booking status changes.',
+      ].join('\\n'),
+      sms: `SmartBooking: Booking received for ${service}, ${dateTime}, ${booking.seats || 1} seat(s), BDT ${amount}. Ref SB-${bookingRef}. Status: Pending.`,
+    };
+  }
+
   if (eventType === 'paid') {
     const closed = ['Cancelled', 'Rejected'].includes(booking.bookingStatus);
     return {

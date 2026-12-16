@@ -22,8 +22,7 @@ const Sidebar = () => {
     setIsSidebarCollapsed,
     isMobileMenuOpen,
     setIsMobileMenuOpen,
-    setCurrentView,
-    settings
+    setCurrentView
   } = useAdmin();
 
   const navItems = [

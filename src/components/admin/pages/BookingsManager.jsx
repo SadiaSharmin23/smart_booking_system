@@ -7,23 +7,15 @@ import EmptyState from '../common/EmptyState';
 import { formatEmail, formatBDT } from '../../../utils/formatters';
 import {
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
-  Clock,
   Eye,
   Trash2,
-  ArrowUpDown,
-  MoreHorizontal,
-  Calendar,
-  DollarSign,
-  User,
-  AlertCircle
 } from 'lucide-react';
 import './BookingsManager.css';
 
 const BookingsManager = () => {
-  const { bookings, services, updateBookingStatus, updateBookingRefundStatus, deleteBooking, addToast } =
+  const { bookings, services, updateBookingStatus, updateBookingRefundStatus, deleteBooking } =
     useAdmin();
 
   // Filters

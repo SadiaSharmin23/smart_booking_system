@@ -17,6 +17,15 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
+    },
+  },
+  {
+    files: ['server.js', 'seedServices.js', 'middleware/**/*.js', 'models/**/*.js', 'routes/**/*.js', 'services/**/*.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
   },
   {
     files: ['tests/**/*.js'],

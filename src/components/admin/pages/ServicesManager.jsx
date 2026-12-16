@@ -8,11 +8,9 @@ import { formatBDT } from '../../../utils/formatters';
 import {
   Plus,
   Search,
-  Filter,
   Eye,
   Edit,
   Trash2,
-  Image as ImageIcon,
   ArrowLeft,
   CheckCircle2,
   Star

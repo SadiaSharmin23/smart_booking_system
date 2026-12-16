@@ -8,6 +8,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const AvailabilityManager = () => {
   const { services = [], authToken } = useAdmin();
   const [selectedServiceId, setSelectedServiceId] = useState('');
+  const activeServiceId = selectedServiceId || services[0]?._id || services[0]?.id || '';
   const [blackoutDates, setBlackoutDates] = useState([]);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -16,18 +17,10 @@ const AvailabilityManager = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  useEffect(() => {
-    if (!selectedServiceId && services.length > 0) {
-      setSelectedServiceId(services[0]._id || services[0].id);
-    }
-  }, [services, selectedServiceId]);
-
   const fetchAvailability = useCallback(async () => {
-    if (!selectedServiceId) return;
-    setLoading(true);
-    setError('');
+    if (!activeServiceId) return;
     try {
-      const res = await fetch(`${API_URL}/api/services/${selectedServiceId}/availability`);
+      const res = await fetch(`${API_URL}/api/services/${activeServiceId}/availability`);
       const data = await res.json();
       if (res.ok) {
         setBlackoutDates(data.blackoutDates || []);
@@ -39,11 +32,24 @@ const AvailabilityManager = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedServiceId]);
+  }, [activeServiceId]);
 
   useEffect(() => {
-    fetchAvailability();
-  }, [fetchAvailability]);
+    if (!activeServiceId) return undefined;
+    let active = true;
+    fetch(`${API_URL}/api/services/${activeServiceId}/availability`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) setBlackoutDates(data.blackoutDates || []);
+      })
+      .catch(() => {
+        if (active) setBlackoutDates([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [activeServiceId]);
 
   const handleBlockDates = async (e) => {
     e.preventDefault();
@@ -56,7 +62,7 @@ const AvailabilityManager = () => {
     }
 
     try {
-      const res = await fetch(`${API_URL}/api/services/${selectedServiceId}/availability/block`, {
+      const res = await fetch(`${API_URL}/api/services/${activeServiceId}/availability/block`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -84,7 +90,7 @@ const AvailabilityManager = () => {
     setSuccess('');
     try {
       const res = await fetch(
-        `${API_URL}/api/services/${selectedServiceId}/availability/block/${blockId}`,
+        `${API_URL}/api/services/${activeServiceId}/availability/block/${blockId}`,
         {
           method: 'DELETE',
           headers: {
@@ -115,7 +121,7 @@ const AvailabilityManager = () => {
         </div>
         <select
           className="availability-select"
-          value={selectedServiceId}
+          value={activeServiceId}
           onChange={(e) => setSelectedServiceId(e.target.value)}
         >
           {services.map((s) => (

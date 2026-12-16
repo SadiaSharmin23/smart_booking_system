@@ -80,10 +80,11 @@ paths:
           content:
             application/json:
               example:
-                id: "66a123..."
-                name: "Tumpa"
-                email: "tumpa@gmail.com"
-                role: "user"
+                user:
+                  id: "66a123..."
+                  name: "Tumpa"
+                  email: "tumpa@gmail.com"
+                  role: "user"
 
   /api/services:
     get:
@@ -123,8 +124,45 @@ paths:
       responses:
         '201':
           description: Service created
+          content:
+            application/json:
+              example:
+                _id: "66b456..."
+                name: "Swadesh Restaurant"
+                category: "Restaurant"
+                price: "499"
+                location: "Sylhet"
 
   /api/services/{id}:
+    put:
+      summary: Update a service (Admin only)
+      tags: [Services]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              price: "599"
+              status: "Active"
+      responses:
+        '200':
+          description: Updated service
+          content:
+            application/json:
+              example:
+                _id: "66b456..."
+                name: "Swadesh Restaurant"
+                price: "599"
+        '404':
+          description: Service not found
     delete:
       summary: Delete a service (Admin only)
       tags: [Services]
@@ -139,6 +177,11 @@ paths:
       responses:
         '200':
           description: Service deleted
+          content:
+            application/json:
+              example:
+                message: "Service deleted successfully"
+                id: "66b456..."
 
   /api/services/{id}/availability:
     get:
@@ -187,6 +230,14 @@ paths:
       responses:
         '201':
           description: Blackout dates created
+          content:
+            application/json:
+              example:
+                serviceId: "66b456..."
+                startDate: "2026-12-20T00:00:00.000Z"
+                endDate: "2026-12-22T00:00:00.000Z"
+                reason: "Holiday"
+                isBlackout: true
         '409':
           description: Date range overlaps with an existing blackout period
 
@@ -210,6 +261,11 @@ paths:
       responses:
         '200':
           description: Blackout period removed
+          content:
+            application/json:
+              example:
+                message: "Blackout period removed."
+                id: "66c789..."
         '404':
           description: Blackout period not found
 
@@ -222,6 +278,14 @@ paths:
       responses:
         '200':
           description: Array of bookings
+          content:
+            application/json:
+              example:
+                - _id: "66d123..."
+                  userId: "66a123..."
+                  serviceName: "Swadesh Restaurant"
+                  bookingStatus: "Pending"
+                  paymentStatus: "Pending"
     post:
       summary: Create a new booking (checks blackout dates)
       tags: [Bookings]
@@ -246,6 +310,15 @@ paths:
       responses:
         '201':
           description: Booking created
+          content:
+            application/json:
+              example:
+                _id: "66d123..."
+                userId: "66a123..."
+                serviceName: "Swadesh Restaurant"
+                totalPrice: 998
+                paymentStatus: "Pending"
+                bookingStatus: "Pending"
         '409':
           description: Selected date is unavailable (blackout period)
 
@@ -270,6 +343,12 @@ paths:
       responses:
         '200':
           description: Booking status updated
+          content:
+            application/json:
+              example:
+                _id: "66d123..."
+                bookingStatus: "Approved"
+                paymentStatus: "Paid"
 
   /api/bookings/{id}:
     delete:
@@ -286,6 +365,10 @@ paths:
       responses:
         '200':
           description: Booking deleted
+          content:
+            application/json:
+              example:
+                message: "Booking deleted successfully"
         '409':
           description: Paid bookings must use the cancellation action to preserve payment history
 
@@ -305,8 +388,46 @@ paths:
       responses:
         '200':
           description: Booking marked cancelled
+          content:
+            application/json:
+              example:
+                bookingStatus: "Cancelled"
+                paymentStatus: "Paid"
+                cancelledBy: "Customer"
+                refundStatus: "NotRefunded"
         '409':
           description: Booking can no longer be cancelled
+
+  /api/bookings/{id}/refund-status:
+    put:
+      summary: Update refund tracking status (Admin only)
+      tags: [Bookings]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              refundStatus: "Refunded"
+              refundReference: "RF-20261216-01"
+      responses:
+        '200':
+          description: Updated booking with refund tracking
+          content:
+            application/json:
+              example:
+                bookingStatus: "Cancelled"
+                paymentStatus: "Refunded"
+                refundStatus: "Refunded"
+        '409':
+          description: Booking is not eligible for refund tracking
 
   /api/payments/create-intent:
     post:
@@ -325,6 +446,24 @@ paths:
       responses:
         '201':
           description: Checkout session created; live mode includes a provider redirect URL
+          content:
+            application/json:
+              example:
+                mode: "demo"
+                transactionId: "demo_abc123"
+                redirectUrl: null
+
+  /api/payments/config:
+    get:
+      summary: Get the configured payment mode
+      tags: [Payments]
+      responses:
+        '200':
+          description: Payment configuration
+          content:
+            application/json:
+              example:
+                mode: "demo"
 
   /api/payments/confirm:
     post:
@@ -341,6 +480,13 @@ paths:
       responses:
         '200':
           description: Payment verified against Stripe and booking marked paid
+          content:
+            application/json:
+              example:
+                verified: true
+                booking:
+                  paymentStatus: "Paid"
+                  bookingStatus: "Pending"
 
   /api/payments/confirm-demo:
     post:
@@ -357,6 +503,14 @@ paths:
       responses:
         '200':
           description: Booking marked as sandbox-paid
+          content:
+            application/json:
+              example:
+                verified: true
+                demo: true
+                booking:
+                  paymentStatus: "Paid"
+                  paymentMethod: "Sandbox"
 
   /api/payments/wallet/send-otp:
     post:
@@ -375,6 +529,12 @@ paths:
       responses:
         '200':
           description: Verification code generated and sent
+          content:
+            application/json:
+              example:
+                sent: true
+                phone: "017*****000"
+                expiresIn: 300
         '429':
           description: Resend cooldown or too many requests
 
@@ -394,6 +554,10 @@ paths:
       responses:
         '200':
           description: Verification code accepted
+          content:
+            application/json:
+              example:
+                verified: true
         '400':
           description: Verification code is incorrect
 
@@ -412,28 +576,131 @@ paths:
       responses:
         '200':
           description: Sandbox checkout cancelled
+          content:
+            application/json:
+              example:
+                cancelled: true
+
+  /api/payments/checkout-cancelled:
+    post:
+      summary: Record that a customer returned from a cancelled hosted checkout
+      tags: [Payments]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              bookingId: "66d123..."
+              transactionId: "cs_test_123"
+      responses:
+        '200':
+          description: Checkout cancellation recorded
+          content:
+            application/json:
+              example:
+                bookingStatus: "Cancelled"
+                paymentStatus: "Failed"
 
   /api/payments/stripe/webhook:
     post:
       summary: Receive signed Stripe Checkout payment events
       tags: [Payments]
       description: Configure Stripe to send checkout.session.completed and checkout.session.async_payment_succeeded events here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              id: "evt_test_123"
+              type: "checkout.session.completed"
       responses:
         '200':
           description: Event received
+          content:
+            application/json:
+              example:
+                received: true
 
   /api/payments/sslcommerz/success:
     post:
       summary: Validate an SSLCommerz success callback
       tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            example:
+              val_id: "ssl_validation_123"
+              tran_id: "txn_123"
+              value_a: "66d123..."
       responses:
         '302':
           description: Redirect customer to the booking site after server-side validation
+          headers:
+            Location:
+              schema:
+                type: string
+              example: "http://localhost:5173/?payment=success&booking_id=66d123"
 
   /api/payments/sslcommerz/ipn:
     post:
       summary: Receive and validate SSLCommerz payment notifications
       tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            example:
+              val_id: "ssl_validation_123"
+              tran_id: "txn_123"
+              value_a: "66d123..."
       responses:
         '200':
           description: Notification validated
+          content:
+            application/json:
+              example:
+                received: true
+                bookingId: "66d123..."
+
+  /api/payments/sslcommerz/fail:
+    post:
+      summary: Receive SSLCommerz failed payment callback
+      tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            example:
+              tran_id: "txn_123"
+              value_a: "66d123..."
+      responses:
+        '302':
+          description: Redirect to the booking site after recording failure
+          headers:
+            Location:
+              schema:
+                type: string
+              example: "http://localhost:5173/?payment=failed&booking_id=66d123"
+
+  /api/payments/sslcommerz/cancel:
+    post:
+      summary: Receive SSLCommerz cancelled payment callback
+      tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            example:
+              tran_id: "txn_123"
+              value_a: "66d123..."
+      responses:
+        '302':
+          description: Redirect to the booking site after recording cancellation
+          headers:
+            Location:
+              schema:
+                type: string
+              example: "http://localhost:5173/?payment=cancelled&booking_id=66d123"

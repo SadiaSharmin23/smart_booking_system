@@ -1,6 +1,7 @@
 .hero-banner-section {
   position: relative;
-  margin-top: 72px;
+  margin-top: 0;
+  padding-top: calc(4.5rem + 72px);
   min-height: 620px;
   padding: 4.5rem 1.5rem;
   background-color: #eef2ff;

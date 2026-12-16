@@ -7,6 +7,7 @@ import { Star, MapPin, ChevronRight, Search } from 'lucide-react';
 import './FeaturedServices.css';
 
 const FILTER_CATEGORIES = ['All', 'Restaurant', 'Hotel', 'Resort', 'Flight', 'Events'];
+const normalizeCategory = (category) => (category || '').trim().toLowerCase();
 
 const FeaturedServices = () => {
   const { services, publicCategoryFilter, setPublicCategoryFilter, authUser } = useAdmin();
@@ -24,7 +25,8 @@ const FeaturedServices = () => {
 
   const filteredServices = services.filter((s) => {
     const matchesCategory =
-      publicCategoryFilter === 'All' || s.category === publicCategoryFilter;
+      publicCategoryFilter === 'All' ||
+      normalizeCategory(s.category) === normalizeCategory(publicCategoryFilter);
     const query = searchQuery.trim().toLowerCase();
     const matchesSearch =
       !query ||

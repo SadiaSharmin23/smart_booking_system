@@ -6,11 +6,17 @@ process.env.NODE_ENV = 'test';
 process.env.PAYMENT_MODE = 'demo';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret';
 
+const notificationEventSpy = jest.fn(async () => ({ email: { sent: true }, sms: { sent: true } }));
+jest.unstable_mockModule('../services/notificationService.js', () => ({
+  notifyBookingEvent: notificationEventSpy,
+}));
+
 const { default: app } = await import('../server.js');
 const { default: Service } = await import('../models/Service.js');
 const { default: Booking } = await import('../models/Booking.js');
 const { default: Availability } = await import('../models/Availability.js');
 const { default: PaymentSession } = await import('../models/PaymentSession.js');
+const { default: BookingSlot } = await import('../models/BookingSlot.js');
 
 const userToken = jwt.sign(
   { id: '507f1f77bcf86cd799439011', email: 'user@example.com', role: 'user' },
@@ -30,6 +36,10 @@ const adminToken = jwt.sign(
 describe('Smart Booking System API Integration Tests', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  beforeEach(() => {
+    notificationEventSpy.mockClear();
   });
 
   describe('Hosted demo checkout', () => {
@@ -227,9 +237,15 @@ describe('Smart Booking System API Integration Tests', () => {
         _id: '507f1f77bcf86cd799439013',
         name: 'Swadesh Restaurant',
         price: '499',
+        availableSeats: '10',
         status: 'Active',
       });
       jest.spyOn(Availability, 'findOne').mockResolvedValue(null);
+      jest.spyOn(BookingSlot, 'findOne').mockResolvedValue(null);
+      jest.spyOn(Booking, 'aggregate').mockResolvedValue([]);
+      jest.spyOn(BookingSlot, 'create').mockResolvedValue({ _id: 'slot1' });
+      jest.spyOn(BookingSlot, 'updateOne').mockResolvedValue({ modifiedCount: 1 });
+      jest.spyOn(BookingSlot, 'findOneAndUpdate').mockResolvedValue({ reservedSeats: 2 });
       const bookingPayload = {
         customerName: 'Tumpa',
         customerEmail: 'tumpa@gmail.com',
@@ -253,6 +269,10 @@ describe('Smart Booking System API Integration Tests', () => {
 
       expect(res.statusCode).toBe(201);
       expect(res.body.serviceName).toBe('Swadesh Restaurant');
+      expect(notificationEventSpy).toHaveBeenCalledWith('created', expect.objectContaining({
+        serviceName: 'Swadesh Restaurant',
+        bookingStatus: 'Pending',
+      }));
     });
 
     it('returns 409 when booking date falls in a blackout period', async () => {
@@ -331,6 +351,8 @@ describe('Smart Booking System API Integration Tests', () => {
         userId: '507f1f77bcf86cd799439011',
       });
       jest.spyOn(Booking, 'findByIdAndDelete').mockResolvedValue({ _id: 'b1' });
+      jest.spyOn(Booking, 'findOneAndUpdate').mockResolvedValue(null);
+      jest.spyOn(PaymentSession, 'updateMany').mockResolvedValue({ modifiedCount: 0 });
 
       const res = await request(app)
         .delete('/api/bookings/b1')
@@ -379,7 +401,10 @@ describe('Smart Booking System API Integration Tests', () => {
         refundStatus: 'NotRefunded',
       };
       jest.spyOn(Booking, 'findOne').mockResolvedValue(booking);
-      jest.spyOn(Booking, 'findOneAndUpdate').mockResolvedValue(cancelled);
+      jest.spyOn(Booking, 'findOneAndUpdate')
+        .mockResolvedValueOnce(cancelled)
+        .mockResolvedValueOnce(null);
+      jest.spyOn(PaymentSession, 'updateMany').mockResolvedValue({ modifiedCount: 0 });
 
       const res = await request(app)
         .post(`/api/bookings/${booking._id}/cancel`)

@@ -60,10 +60,20 @@ const Navbar = () => {
 
   const handleNavSection = (id) => {
     setCurrentView('website');
-    setTimeout(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 50);
+      if (el) {
+        if (id === 'home') window.scrollTo({ top: 0, behavior: 'smooth' });
+        else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }));
+  };
+
+  const handleHomeClick = () => {
+    setCurrentView('website');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }));
   };
 
   const handleContactClick = (e) => {
@@ -76,7 +86,7 @@ const Navbar = () => {
     <>
       <nav className="navbar">
         <div className="nav-container">
-          <div className="nav-brand" onClick={() => setCurrentView('website')}>
+          <div className="nav-brand" onClick={handleHomeClick}>
             <span className="logo-text">SmartBooking</span>
           </div>
 
@@ -141,11 +151,17 @@ const Navbar = () => {
                       ) : (
                         <div className="notif-list">
                           {bookings.slice(0, 6).map((b) => {
-                            const status = b.bookingStatus || b.status || 'Pending';
+                            const status = String(b.bookingStatus || b.status || 'Pending').trim();
+                            const normalizedStatus = status.toLowerCase();
+                            const statusLabel = ['approved', 'confirmed'].includes(normalizedStatus)
+                              ? 'Approved'
+                              : ['rejected', 'cancelled'].includes(normalizedStatus)
+                              ? 'Rejected'
+                              : status;
                             return (
                               <div
                                 key={b._id || b.id}
-                                className={`notif-item notif-${status.toLowerCase()}`}
+                                className={`notif-item notif-${normalizedStatus}`}
                                 onClick={() => {
                                   setIsNotifOpen(false);
                                   setCurrentView('my-bookings');
@@ -153,12 +169,8 @@ const Navbar = () => {
                               >
                                 <div className="notif-item-top">
                                   <strong>{b.serviceName || b.serviceTitle || 'Service'}</strong>
-                                  <span className={`notif-status status-${status.toLowerCase()}`}>
-                                    {status === 'Confirmed'
-                                      ? 'Approved'
-                                      : status === 'Cancelled'
-                                      ? 'Rejected'
-                                      : 'Pending'}
+                                  <span className={`notif-status status-${normalizedStatus}`}>
+                                    {statusLabel}
                                   </span>
                                 </div>
                                 <p className="notif-detail">

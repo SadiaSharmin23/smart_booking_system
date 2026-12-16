@@ -97,16 +97,26 @@ npm run dev
 ### Services
 - `GET /api/services` — List all services *(Authenticated)*
 - `POST /api/services` — Create a new service *(Admin only)*
+- `PUT /api/services/:id` — Update a service *(Admin only)*
+- `DELETE /api/services/:id` — Delete a service *(Admin only)*
+- `GET /api/services/:id/availability` — List blackout dates and active bookings
+- `POST /api/services/:id/availability/block` — Add a blackout range *(Admin only)*
+- `DELETE /api/services/:id/availability/block/:blockId` — Remove a blackout range *(Admin only)*
 
 ### Bookings
 - `GET /api/bookings` — List bookings *(Authenticated)*
 - `POST /api/bookings` — Create a new booking *(Authenticated)*
 - `PUT /api/bookings/:id/status` — Update booking status *(Admin only)*
-- `DELETE /api/bookings/:id` — Cancel/delete a booking *(Authenticated)*
+- `POST /api/bookings/:id/cancel` — Cancel an owned booking
+- `PUT /api/bookings/:id/refund-status` — Update refund tracking *(Admin only)*
+- `DELETE /api/bookings/:id` — Delete an eligible owned booking or admin booking
 
 ### Payments
 - `POST /api/payments/create-intent` — Create a payment intent *(Authenticated)*
 - `POST /api/payments/confirm` — Confirm a payment *(Authenticated)*
+- Stripe Checkout and SSLCommerz callback/webhook routes are documented in [docs/openapi.yaml](docs/openapi.yaml).
+
+Set `JWT_SECRET` and `ADMIN_PASSWORD` before running the API. The first admin account is created only when `ADMIN_PASSWORD` is configured with at least 12 characters. Keep provider secrets on the server and configure SMTP/Twilio variables to deliver notifications.
 
 ---
 

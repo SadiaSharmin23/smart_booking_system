@@ -10,10 +10,7 @@ import {
   Eye,
   EyeOff,
   Trash2,
-  Filter,
   MessageSquareQuote,
-  CheckCircle2,
-  Calendar
 } from 'lucide-react';
 import './FeedbackManager.css';
 

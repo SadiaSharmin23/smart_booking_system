@@ -1,7 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useId, useRef } from 'react';
 import {
   INITIAL_SERVICES,
-  INITIAL_BOOKINGS,
   INITIAL_FEEDBACK,
   INITIAL_SETTINGS
 } from '../data/adminData';
@@ -33,7 +32,7 @@ export const AdminProvider = ({ children }) => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.FEEDBACK);
       return saved ? JSON.parse(saved) : INITIAL_FEEDBACK;
-    } catch (e) {
+    } catch {
       return INITIAL_FEEDBACK;
     }
   });
@@ -43,7 +42,7 @@ export const AdminProvider = ({ children }) => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
       return saved ? JSON.parse(saved) : INITIAL_SETTINGS;
-    } catch (e) {
+    } catch {
       return INITIAL_SETTINGS;
     }
   });
@@ -53,16 +52,16 @@ export const AdminProvider = ({ children }) => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.THEME);
       return saved || 'light';
-    } catch (e) {
+    } catch {
       return 'light';
     }
   });
 
-  // Admin Password Auth State ('booking123')
+  // Signed-in user and JWT auth state
   const [authToken, setAuthToken] = useState(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
-    } catch (e) {
+    } catch {
       return '';
     }
   });
@@ -71,7 +70,7 @@ export const AdminProvider = ({ children }) => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.USER);
       return saved ? JSON.parse(saved) : null;
-    } catch (e) {
+    } catch {
       return null;
     }
   });
@@ -83,7 +82,7 @@ export const AdminProvider = ({ children }) => {
       const userRaw = localStorage.getItem(STORAGE_KEYS.USER);
       const user = userRaw ? JSON.parse(userRaw) : null;
       return saved === 'true' && Boolean(token) && user?.role === 'admin';
-    } catch (e) {
+    } catch {
       return false;
     }
   });
@@ -101,7 +100,7 @@ export const AdminProvider = ({ children }) => {
       } else {
         localStorage.removeItem(STORAGE_KEYS.AUTH);
       }
-    } catch (e) {}
+    } catch { /* Browser storage can be disabled. */ }
   };
 
   const clearAuthSession = () => {
@@ -113,7 +112,7 @@ export const AdminProvider = ({ children }) => {
       localStorage.removeItem(STORAGE_KEYS.TOKEN);
       localStorage.removeItem(STORAGE_KEYS.USER);
       localStorage.removeItem(STORAGE_KEYS.AUTH);
-    } catch (e) {}
+    } catch { /* Browser storage can be disabled. */ }
   };
 
   const registerUser = async ({ name, email, password }) => {
@@ -220,7 +219,6 @@ export const AdminProvider = ({ children }) => {
     };
 
     if (!authToken) {
-      setBookings([]);
       fetchPublicServices();
       return;
     }
@@ -276,19 +274,19 @@ export const AdminProvider = ({ children }) => {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.FEEDBACK, JSON.stringify(feedback));
-    } catch (e) {}
+    } catch { /* Browser storage can be disabled. */ }
   }, [feedback]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-    } catch (e) {}
+    } catch { /* Browser storage can be disabled. */ }
   }, [settings]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.THEME, themeMode);
-    } catch (e) {}
+    } catch { /* Browser storage can be disabled. */ }
 
     if (themeMode === 'dark') {
       document.body.classList.add('admin-dark-mode');
@@ -298,17 +296,18 @@ export const AdminProvider = ({ children }) => {
   }, [themeMode]);
 
   // Toast Helper
-  const addToast = (message, type = 'success') => {
-    const id = Date.now() + Math.random().toString();
+  const toastIdPrefix = useId();
+  const toastSequence = useRef(0);
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+  const addToast = useCallback((message, type = 'success') => {
+    const id = `${toastIdPrefix}-${toastSequence.current++}`;
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       removeToast(id);
     }, 4000);
-  };
-
-  const removeToast = (id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, [removeToast, toastIdPrefix]);
 
   useEffect(() => {
     const paymentState = new URLSearchParams(window.location.search);
@@ -365,7 +364,7 @@ export const AdminProvider = ({ children }) => {
         ['payment', 'session_id', 'booking_id', 'reason', 'demo'].forEach((key) => cleanUrl.searchParams.delete(key));
         window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
       });
-  }, [authToken]);
+  }, [authToken, addToast]);
 
   // --- CRUD ACTIONS FOR SERVICES ---
   const addService = async (newServiceData) => {
@@ -660,6 +659,8 @@ export const AdminProvider = ({ children }) => {
   );
 };
 
+// Keep the provider and its matching context hook together for Fast Refresh.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAdmin = () => {
   const context = useContext(AdminContext);
   if (!context) {

@@ -17,7 +17,7 @@ const bookingSchema = new mongoose.Schema({
   transactionId: { type: String },
   providerTransactionId: { type: String },
   paidAt: { type: Date },
-  bookingStatus: { type: String, default: 'Pending' },
+  bookingStatus: { type: String, enum: ['Pending', 'Approved', 'Confirmed', 'Rejected', 'Cancelled', 'Completed'], default: 'Pending' },
   capacityReleased: { type: Boolean, default: false },
   cancelledAt: { type: Date },
   cancelledBy: { type: String, enum: ['Customer', 'Admin', 'System'] },

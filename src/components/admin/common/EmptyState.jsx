@@ -1,5 +1,5 @@
 import React from 'react';
-import { SearchX, Inbox, RefreshCw } from 'lucide-react';
+import { Inbox, RefreshCw } from 'lucide-react';
 import './EmptyState.css';
 
 const EmptyState = ({
